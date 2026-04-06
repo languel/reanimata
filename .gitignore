@@ -1,0 +1,10 @@
+build/
+build-*/
+Debug/
+Release/
+DerivedData/
+release-package/
+dist/
+.DS_Store
+browser/node_modules/
+browser/dist/

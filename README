@@ -1,0 +1,52 @@
+
+Reanimata
+=========
+
+Reanimata is a classroom-friendly fork of Animata for interactive 2D puppet
+animation, live performance, and projection workflows.
+
+This fork keeps the original mesh, skeleton, and OSC workflow while adding a
+modern Apple Silicon CMake build, Syphon output, configurable output sizing,
+undo/redo, internal copy/paste, and better macOS packaging.
+
+Highlights
+----------
+
+- Real-time mesh and skeleton animation
+- OSC input and joint output
+- Native Syphon output on macOS
+- Configurable output resolution and transparent background
+- Output window controls for display, position, titlebar, and fullscreen
+- Undo/redo and app-local copy/paste for editor operations
+
+Quick Start
+-----------
+
+```bash
+brew install fltk cmake
+cmake -S . -B build-xcode -G Xcode
+cmake --build build-xcode --config Debug --parallel
+open build-xcode/Debug/Reanimata.app
+```
+
+Documentation
+-------------
+
+- Build and packaging notes: `BUILDING.md`
+- OSC reference: `OSC.md`
+
+Unsigned Builds
+---------------
+
+If you share a local development build or unsigned zip with students, macOS may
+quarantine it after download. On their machine they can remove quarantine with:
+
+```bash
+xattr -dr com.apple.quarantine /path/to/Reanimata.app
+```
+
+License And Upstream
+--------------------
+
+Reanimata is based on Animata and remains under the same GPL licensing terms
+included in `COPYING`.
