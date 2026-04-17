@@ -94,8 +94,13 @@ exit(0);}
         } {
           MenuItem {} {
             label {Reanimata Help}
-            callback {fl_message("Reanimata Help\\n\\nSee README, BUILDING.md, and OSC.md in the repository for the current documentation and setup instructions.");}
+            callback {fl_message("Reanimata Help\\n\\nUse Help > OSC Help for the in-app OSC message summary.\\n\\nSee README, BUILDING.md, and OSC.md in the repository for the current documentation and setup instructions.");}
             xywh {0 0 30 20} shortcut 0xffbe labelsize 12
+          }
+          MenuItem {} {
+            label {OSC Help}
+            callback {fl_message("OSC Help\\n\\nNetwork:\\nReceive: UDP 7110\\nSend: localhost:7111\\n\\nIncoming messages use object names or glob-style patterns:\\n/anibone <bone> <t 0..1>\\n/joint <joint> <x> <y>\\n/layervis <layer> <0|1>\\n/layeralpha <layer> <alpha>\\n/layerpos <layer> <x> <y> [z]\\n/layerdeltapos <layer> <dx> <dy>\\n\\nOutgoing joint messages:\\n/joint <joint> <x> <y>\\nSent about 25 times per second for named joints with OSC enabled.\\n\\nTip: name layers, bones, and joints before building OSC patches. The joint OSC checkbox is only needed for outgoing joint publishing; incoming /joint control works without it.");}
+            xywh {0 0 30 20} labelsize 12
           }
           MenuItem {} {
             label {&About}
@@ -322,6 +327,7 @@ editorBox->setJointPrefsFromUI(PREFS_JOINT_FIXED, &tempStorage);}
               }
               Fl_Check_Button jointOSC {
                 label OSC
+                tooltip {Send this joint as OSC: /joint <joint> <x> <y> to localhost:7111. Incoming /joint control does not require this checkbox.}
                 callback {tempStorage.i = o->value();
 editorBox->setJointPrefsFromUI(PREFS_JOINT_OSC, &tempStorage);}
                 xywh {185 610 50 20} box BORDER_BOX down_box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7

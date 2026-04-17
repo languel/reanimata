@@ -77,6 +77,8 @@ private:
   static void cb_Quit(Fl_Menu_*, void*);
   void cb_Help_i(Fl_Menu_*, void*);
   static void cb_Help(Fl_Menu_*, void*);
+  void cb_OSCHelp_i(Fl_Menu_*, void*);
+  static void cb_OSCHelp(Fl_Menu_*, void*);
   void cb_About_i(Fl_Menu_*, void*);
   static void cb_About(Fl_Menu_*, void*);
   Fl_Tabs *tabs;

@@ -11,8 +11,30 @@ AnimataUI *menu_owner(void *v) {
 void show_reanimata_help() {
   fl_message(
       "Reanimata Help\n\n"
+      "Use Help > OSC Help for the in-app OSC message summary.\n\n"
       "See README, BUILDING.md, and OSC.md in the repository for the current "
       "documentation and setup instructions.");
+}
+
+void show_osc_help() {
+  fl_message(
+      "OSC Help\n\n"
+      "Network:\n"
+      "Receive: UDP 7110\n"
+      "Send: localhost:7111\n\n"
+      "Incoming messages use object names or glob-style patterns:\n"
+      "/anibone <bone> <t 0..1>\n"
+      "/joint <joint> <x> <y>\n"
+      "/layervis <layer> <0|1>\n"
+      "/layeralpha <layer> <alpha>\n"
+      "/layerpos <layer> <x> <y> [z]\n"
+      "/layerdeltapos <layer> <dx> <dy>\n\n"
+      "Outgoing joint messages:\n"
+      "/joint <joint> <x> <y>\n"
+      "Sent about 25 times per second for named joints with OSC enabled.\n\n"
+      "Tip: name layers, bones, and joints before building OSC patches. "
+      "The joint OSC checkbox is only needed for outgoing joint publishing; "
+      "incoming /joint control works without it.");
 }
 
 int parse_int_input(Fl_Int_Input *input, int fallback) {
@@ -150,6 +172,13 @@ void AnimataUI::cb_Help(Fl_Menu_* o, void* v) {
   if (AnimataUI *owner = menu_owner(v)) owner->cb_Help_i(o, v);
 }
 
+void AnimataUI::cb_OSCHelp_i(Fl_Menu_*, void*) {
+  show_osc_help();
+}
+void AnimataUI::cb_OSCHelp(Fl_Menu_* o, void* v) {
+  if (AnimataUI *owner = menu_owner(v)) owner->cb_OSCHelp_i(o, v);
+}
+
 void AnimataUI::cb_About_i(Fl_Menu_*, void*) {
   fl_message(
       "Reanimata\n\n"
@@ -178,6 +207,7 @@ Fl_Menu_Item AnimataUI::menu_[] = {
  {0,0,0,0,0,0,0,0,0},
  {"&Help", 0,  0, 0, 64, FL_NORMAL_LABEL, 0, 12, 0},
  {"Reanimata Help", 0xffbe,  (Fl_Callback*)AnimataUI::cb_Help, 0, 0, FL_NORMAL_LABEL, 0, 12, 0},
+ {"OSC Help", 0,  (Fl_Callback*)AnimataUI::cb_OSCHelp, 0, 0, FL_NORMAL_LABEL, 0, 12, 0},
  {"&About", 0,  (Fl_Callback*)AnimataUI::cb_About, 0, 0, FL_NORMAL_LABEL, 0, 12, 0},
  {0,0,0,0,0,0,0,0,0},
  {0,0,0,0,0,0,0,0,0}
@@ -989,6 +1019,7 @@ AnimataUI::AnimataUI() {
               jointOSC->selection_color((Fl_Color)3);
               jointOSC->labelsize(10);
               jointOSC->labelcolor(FL_BACKGROUND2_COLOR);
+              jointOSC->tooltip("Send this joint as OSC: /joint <joint> <x> <y> to localhost:7111. Incoming /joint control does not require this checkbox.");
               jointOSC->callback((Fl_Callback*)cb_jointOSC);
             } // Fl_Check_Button* jointOSC
             jointPrefs->end();
