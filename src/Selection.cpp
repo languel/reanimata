@@ -184,6 +184,16 @@ void Selection::processHits(unsigned hits, GLuint buffer[])
  */
 void Selection::doSelect(Drawable *node, unsigned type, float x, float y, float w, float h)
 {
+	doSelectWithAction(node, type, x, y, w, h, 0);
+}
+
+void Selection::doToggleSelect(Drawable *node, unsigned type, float x, float y, float w, float h)
+{
+	doSelectWithAction(node, type, x, y, w, h, 1);
+}
+
+void Selection::doSelectWithAction(Drawable *node, unsigned type, float x, float y, float w, float h, int action)
+{
 	GLint hits;
 
 	// get the boundaries of actual viewport
@@ -250,7 +260,10 @@ void Selection::doSelect(Drawable *node, unsigned type, float x, float y, float 
 		if(names == 2 && *ptr == type)
 		{
 			ptr++;
-			node->select(*ptr, type);
+			if (action == 1)
+				node->flipSelection(*ptr, type);
+			else
+				node->setSelection(*ptr, type, true);
 			ptr++;
 		}
 		else

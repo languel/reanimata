@@ -128,7 +128,7 @@ class AnimataSettings
 		int display_elements; /**< flags to display elements in windows */
 		int syphonEnabled; /**< whether Syphon output publishing is enabled */
 
-		int triangulateAlphaThreshold; /**< triangulation threshold */
+		int triangulateAlphaThreshold; /**< triangulation edge length and alpha threshold */
 
 		AnimataSettings();
 };
@@ -144,6 +144,8 @@ class AnimataWindow : public Fl_Gl_Window
 		/** mouse coordinates where the dragging started */
 		int dragMouseX, dragMouseY;
 		bool dragging; /**< set to true while dragging the mouse */
+		bool selectionDragging; /**< set to true while dragging selection with the left mouse button */
+		bool selectionDragToggle; /**< set to true when a selection drag toggles instead of replacing */
 
 		/** transformed mouse coordinates, based on current layers transformation */
 		Vector2D	transMouse;
@@ -283,6 +285,9 @@ class AnimataWindow : public Fl_Gl_Window
 		void importScene(const char *filename);
 
 		void newScene(void); ///< Starts a new scene.
+		void cancelCurrentAction(void);
+		void toggleSimulation(void);
+		void toggleOutputFullscreen(void);
 
 		/// Initializes opengl parameters.
 		static void setupOpenGL();
@@ -291,6 +296,7 @@ class AnimataWindow : public Fl_Gl_Window
 		void triangulate(void);
 
 		void attachVertices(void);
+		void autoWeightVertices(void);
 		void disattachVertices(void);
 
 		int handle(int);

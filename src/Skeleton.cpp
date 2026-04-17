@@ -21,7 +21,10 @@
 
 */
 
+#include <float.h>
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "animata.h"
 #include "animataUI.h"
@@ -30,6 +33,37 @@
 #include "Transform.h"
 
 using namespace Animata;
+
+namespace
+{
+float pointSegmentDistanceSq(Vertex *v, Bone *b)
+{
+	float x = v->coord.x;
+	float y = v->coord.y;
+	float x0 = b->j0->x;
+	float y0 = b->j0->y;
+	float x1 = b->j1->x;
+	float y1 = b->j1->y;
+	float dx = x1 - x0;
+	float dy = y1 - y0;
+	float lenSq = dx * dx + dy * dy;
+	float t = 0.0f;
+	if (lenSq > FLT_EPSILON)
+	{
+		t = ((x - x0) * dx + (y - y0) * dy) / lenSq;
+		if (t < 0.0f)
+			t = 0.0f;
+		else if (t > 1.0f)
+			t = 1.0f;
+	}
+
+	float px = x0 + dx * t;
+	float py = y0 + dy * t;
+	float vx = x - px;
+	float vy = y - py;
+	return vx * vx + vy * vy;
+}
+}
 
 /**
  * Creates a skeleton with no joints and bones.
@@ -114,6 +148,46 @@ Bone *Skeleton::addBone(Joint *j0, Joint *j1)
 	if (ui) // FIXME: ui should not be NULL!
 		ui->editorBox->addToAllBones(b);
 	return b;
+}
+
+bool Skeleton::jointNameExists(const char *name, Joint *ignore) const
+{
+	if (!name || !*name)
+		return false;
+
+	vector<Joint *> *searchJoints = joints;
+	if (ui && ui->editorBox && ui->editorBox->getAllJoints())
+		searchJoints = ui->editorBox->getAllJoints();
+
+	for (unsigned i = 0; i < searchJoints->size(); i++)
+	{
+		Joint *joint = (*searchJoints)[i];
+		if (joint && joint != ignore && strcmp(joint->getName(), name) == 0)
+			return true;
+	}
+
+	return false;
+}
+
+void Skeleton::assignDefaultOSCJointName(Joint *joint)
+{
+	if (!joint || joint->getName()[0] != 0)
+		return;
+
+	char name[16];
+	for (int i = 1; i < 1000000; i++)
+	{
+		if (i < 100)
+			snprintf(name, sizeof(name), "j%02d", i);
+		else
+			snprintf(name, sizeof(name), "j%d", i);
+
+		if (!jointNameExists(name, joint))
+		{
+			joint->setName(name);
+			return;
+		}
+	}
 }
 
 /**
@@ -223,6 +297,7 @@ void Skeleton::setSelectedJointParameters(enum ANIMATA_PREFERENCES prefParam, vo
 						// needed to be sent via OSC
 						if (osc)
 						{
+							assignDefaultOSCJointName(j);
 							ui->editorBox->addToOSCJoints(j);
 						}
 						else
@@ -453,6 +528,93 @@ void Skeleton::attachVertices(vector<Vertex *> *verts)
 }
 
 /**
+ * Attaches selected vertices to their nearest selected or selected-joint bone.
+ * \param verts pointer to the vertices vector holding the vertices to attach
+ * \retval int Number of vertices assigned to a bone.
+ **/
+int Skeleton::autoWeightVertices(vector<Vertex *> *verts)
+{
+	if (!verts || verts->empty())
+		return 0;
+
+	vector<Bone *> candidateBones;
+	for (unsigned i = 0; i < bones->size(); i++)
+	{
+		Bone *b = (*bones)[i];
+		if (b->selected)
+			candidateBones.push_back(b);
+	}
+
+	if (candidateBones.empty())
+	{
+		for (unsigned i = 0; i < bones->size(); i++)
+		{
+			Bone *b = (*bones)[i];
+			if (b->j0->selected && b->j1->selected)
+				candidateBones.push_back(b);
+		}
+	}
+
+	if (candidateBones.empty())
+	{
+		for (unsigned i = 0; i < bones->size(); i++)
+		{
+			Bone *b = (*bones)[i];
+			if (b->j0->selected || b->j1->selected)
+				candidateBones.push_back(b);
+		}
+	}
+
+	if (candidateBones.empty())
+		return 0;
+
+	for (unsigned i = 0; i < candidateBones.size(); i++)
+	{
+		for (unsigned j = 0; j < verts->size(); j++)
+		{
+			Vertex *v = (*verts)[j];
+			if (v && v->selected)
+				candidateBones[i]->disattachVertex(v);
+		}
+	}
+
+	vector<vector<Vertex *> > verticesByBone(candidateBones.size());
+	int assignedCount = 0;
+	for (unsigned i = 0; i < verts->size(); i++)
+	{
+		Vertex *v = (*verts)[i];
+		if (!v || !v->selected)
+			continue;
+
+		float bestDistSq = FLT_MAX;
+		int bestBoneIndex = -1;
+		for (unsigned j = 0; j < candidateBones.size(); j++)
+		{
+			float distSq = pointSegmentDistanceSq(v, candidateBones[j]);
+			if (distSq < bestDistSq)
+			{
+				bestDistSq = distSq;
+				bestBoneIndex = (int)j;
+			}
+		}
+
+		if (bestBoneIndex >= 0)
+		{
+			verticesByBone[bestBoneIndex].push_back(v);
+			assignedCount++;
+		}
+	}
+
+	for (unsigned i = 0; i < candidateBones.size(); i++)
+	{
+		if (!verticesByBone[i].empty())
+			candidateBones[i]->attachVertices(&verticesByBone[i]);
+	}
+
+	return assignedCount;
+}
+
+/**
  * Select vertices in bone range
  * if there are no attached vertices use circle selection
  * otherwise select attached vertices
@@ -497,8 +659,20 @@ void Skeleton::disattachVertices(void)
 		Bone *b = (*bones)[i];
 		if (b->selected)
 		{
-			b->selectAttachedVertices(false); // clear selection
-			b->disattachVertices();
+			float *dsts, *weights, *ca, *sa;
+			vector<Vertex *> *attachedVertices =
+				b->getAttachedVertices(&dsts, &weights, &ca, &sa);
+			vector<Vertex *> verticesToDetach;
+
+			for (unsigned j = 0; j < attachedVertices->size(); j++)
+			{
+				Vertex *v = (*attachedVertices)[j];
+				if (v->selected)
+					verticesToDetach.push_back(v);
+			}
+
+			for (unsigned j = 0; j < verticesToDetach.size(); j++)
+				b->disattachVertex(verticesToDetach[j]);
 		}
 	}
 }
@@ -653,12 +827,42 @@ void Skeleton::draw(int mode, int active)
  **/
 void Skeleton::select(unsigned i, int type)
 {
+	setSelection(i, type, true);
+}
+
+void Skeleton::setSelection(unsigned i, int type, bool selected)
+{
 	switch (type)
 	{
 		case Selection::SELECT_JOINT:
 			if (i < joints->size())
 			{
-				(*joints)[i]->selected = true;
+				(*joints)[i]->selected = selected;
+			}
+			break;
+		case Selection::SELECT_BONE:
+			if (i < bones->size())
+			{
+				(*bones)[i]->selected = selected;
+			}
+			break;
+	}
+}
+
+void Skeleton::flipSelection(unsigned i, int type)
+{
+	switch (type)
+	{
+		case Selection::SELECT_JOINT:
+			if (i < joints->size())
+			{
+				(*joints)[i]->selected = !(*joints)[i]->selected;
+			}
+			break;
+		case Selection::SELECT_BONE:
+			if (i < bones->size())
+			{
+				(*bones)[i]->selected = !(*bones)[i]->selected;
 			}
 			break;
 	}
@@ -690,4 +894,3 @@ void Skeleton::simulate(int times /* = 1 */)
 		}
 	}
 }
-

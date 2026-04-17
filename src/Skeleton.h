@@ -71,11 +71,14 @@ class Skeleton : public Drawable
 
 		virtual void draw(int mode, int active = 1);
 		virtual void select(unsigned i, int type);
+		virtual void setSelection(unsigned i, int type, bool selected);
+		virtual void flipSelection(unsigned i, int type);
 		virtual void circleSelect(unsigned i, int type, int xc, int yc, float r);
 
 		void simulate(int times = 1);
 
 		void attachVertices(vector<Vertex *> *verts);
+		int autoWeightVertices(vector<Vertex *> *verts);
 		void disattachVertices(void);
 		void disattachSelectedVertex(Vertex *v);
 
@@ -92,6 +95,9 @@ class Skeleton : public Drawable
 		inline vector<Bone *> *getBones(void) { return bones; }
 
 	private:
+		bool jointNameExists(const char *name, Joint *ignore = NULL) const;
+		void assignDefaultOSCJointName(Joint *joint);
+
 		vector<Joint *> *joints;
 		vector<Bone *> *bones;
 
@@ -102,4 +108,3 @@ class Skeleton : public Drawable
 } /* namespace Animata */
 
 #endif
-

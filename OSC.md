@@ -225,6 +225,12 @@ To make Reanimata send a joint:
 2. Open the joint preferences in the `Skeleton` tab.
 3. Enable the `OSC` checkbox.
 
+If the joint does not have a name yet, Reanimata assigns a short unique default
+name such as `j01` so OSC clients have a stable address to use. You can rename
+it afterward.
+
+New layers also receive compact default names such as `l00`, `l01`, and `l02`.
+
 This flag is saved in scene files as the joint's `osc` attribute.
 
 The `OSC` checkbox affects outgoing joint publishing only. It is not required

@@ -38,10 +38,18 @@ extern void cb_Create(Fl_Button*, long);
 #include <FL/Fl_Check_Button.H>
 #include <FL/Fl_Light_Button.H>
 #include <FL/Fl_Dial.H>
+#include <FL/fl_draw.H>
 extern void cb_Vertex(Fl_Check_Button*, long);
 #include "Layer.h"
 #include "FLU/Flu_Tree_Browser.h"
 using namespace Animata;
+
+class GravityDial : public Fl_Dial {
+public:
+  GravityDial(int X, int Y, int W, int H, const char *L = 0);
+protected:
+  void draw();
+};
 
 class AnimataUI {
 public:
@@ -177,6 +185,8 @@ private:
   static void cb_attachFalloff(Fl_Value_Slider*, void*);
   void cb_Attach_i(Fl_Button*, void*);
   static void cb_Attach(Fl_Button*, void*);
+  void cb_autoWeights_i(Fl_Button*, void*);
+  static void cb_autoWeights(Fl_Button*, void*);
   void cb_Disattach_i(Fl_Button*, void*);
   static void cb_Disattach(Fl_Button*, void*);
 public:
@@ -221,6 +231,7 @@ public:
   Fl_Int_Input *outputWindowXInput;
   Fl_Int_Input *outputWindowYInput;
   Fl_Choice *outputDisplayChoice;
+  Fl_Light_Button *playSimulationToggle;
   Fl_Check_Button *output_transparent_background;
   Fl_Check_Button *outputTitlebarToggle;
   Fl_Check_Button *outputFullscreenToggle;

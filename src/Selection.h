@@ -74,6 +74,7 @@ class Selection
 
 		/// Processes selection buffer.
 		void processHits(unsigned hits, GLuint buffer[]);
+		void doSelectWithAction(Drawable *node, unsigned type, float x, float y, float w, float h, int action);
 		/// Processes feedback buffer.
 		int processFeedback(int size, float buffer[], float points[]);
 
@@ -98,6 +99,7 @@ class Selection
 		void doPick(Camera *camera, Layer *layer, TextureManager *textureManager, int x, int y);
 
 		void doSelect(Drawable *node, unsigned type, float x, float y, float w, float h);
+		void doToggleSelect(Drawable *node, unsigned type, float x, float y, float w, float h);
 		void doCircleSelect(Drawable *node, unsigned type, int x, int y, int r);
 
 		void doFeedback(Layer *layer);
@@ -137,4 +139,3 @@ class Selection
 } /* namespace Animata */
 
 #endif
-

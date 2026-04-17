@@ -50,6 +50,16 @@ class Drawable
 		virtual void select(unsigned i, int type) = 0;
 
 		/**
+		 * Sets the selection state of the i-th subelement of the primitive.
+		 */
+		virtual void setSelection(unsigned i, int type, bool selected) = 0;
+
+		/**
+		 * Flips the selection state of the i-th subelement of the primitive.
+		 */
+		virtual void flipSelection(unsigned i, int type) = 0;
+
+		/**
 		 * Selects the i-th subelement of the primitive with the given type in the given circle.
 		 * \param	i		The number of the subelement in it's array.
 		 * \param	type	Type of the subelement. This helps when the primitive has more subelement.
@@ -63,4 +73,3 @@ class Drawable
 } /* namespace Animata */
 
 #endif
-

@@ -211,6 +211,8 @@ void AnimataWindow::clearSceneData(void)
 	cMatrix = NULL;
 
 	dragging = false;
+	selectionDragging = false;
+	selectionDragToggle = false;
 }
 
 void AnimataWindow::ensureSceneCollections(void)
@@ -269,6 +271,51 @@ void AnimataWindow::clearSceneSelection(void)
 		(*l)->getMesh()->clearSelection();
 		(*l)->getSkeleton()->clearSelection();
 	}
+}
+
+void AnimataWindow::cancelCurrentAction(void)
+{
+	if (pointedJoint)
+		pointedJoint->dragged = false;
+	if (pointedPrevJoint)
+		pointedPrevJoint->dragged = false;
+
+	pointedVertex = pointedPrevVertex = pointedPrevPrevVertex = NULL;
+	pointedFace = NULL;
+	pointedJoint = pointedPrevJoint = NULL;
+	pointedBone = NULL;
+	selectedTexture = NULL;
+
+	dragging = false;
+	selectionDragging = false;
+	selectionDragToggle = false;
+
+	clearSceneSelection();
+	selector->clearSelection();
+
+	if (mouseHistoryTransactionActive)
+	{
+		endHistoryGesture();
+		mouseHistoryTransactionActive = false;
+	}
+
+	redraw();
+}
+
+void AnimataWindow::toggleSimulation(void)
+{
+	ui->settings.playSimulation = ui->settings.playSimulation ? 0 : 1;
+	if (ui->playSimulationToggle)
+		ui->playSimulationToggle->value(ui->settings.playSimulation);
+	redraw();
+}
+
+void AnimataWindow::toggleOutputFullscreen(void)
+{
+	if (!ui || !ui->playback)
+		return;
+
+	ui->playback->setFullscreenEnabled(!ui->playback->isFullscreenEnabled());
 }
 
 void AnimataWindow::copyJointState(Joint *dst, Joint *src)
@@ -331,7 +378,8 @@ void AnimataWindow::addToOSCJoints(Joint *j)
 {
 	lock();
 	ensureSceneCollections();
-	oscJoints->push_back(j);
+	if (std::find(oscJoints->begin(), oscJoints->end(), j) == oscJoints->end())
+		oscJoints->push_back(j);
 	unlock();
 }
 
@@ -563,6 +611,19 @@ void AnimataWindow::attachVertices(void)
 }
 
 /**
+ * Attaches selected vertices to the nearest selected natural bone.
+ **/
+void AnimataWindow::autoWeightVertices(void)
+{
+	beginHistoryGesture();
+	vector<Vertex *> *selectedVertices = cMesh->getSelectedVertices();
+	cSkeleton->autoWeightVertices(selectedVertices);
+	delete selectedVertices;
+	endHistoryGesture();
+	redraw();
+}
+
+/**
  * Disattaches vertices from selected bones.
  **/
 void AnimataWindow::disattachVertices(void)
@@ -764,8 +825,10 @@ void AnimataWindow::draw()
 	}
 
 	// multiple box-selection
-	if (dragging)
+	if (selectionDragging)
 	{
+		bool applySelection = !selectionDragToggle;
+
 		// for vertex
 		if (!pointedVertex && !pointedFace &&
 				(ui->settings.mode == ANIMATA_MODE_MESH_SELECT
@@ -773,15 +836,16 @@ void AnimataWindow::draw()
 		{
 			/* TODO: store selected vertices prior to dragging and clear only
 			 * currently selected vertices */
-			if (!Fl::event_state(FL_SHIFT))
+			if (applySelection)
 				cMesh->clearSelection();
 
 			// drawSelectionBox(transDragMouse.x, transDragMouse.y, transMouse.x, transMouse.y);
 			Primitives::drawSelectionBox(dragMouseX, h() - dragMouseY, mouseX, h() - mouseY);
 
 			// use view coordinates as vertices are drawn on an ortho layer
-			selector->doSelect(cMesh, Selection::SELECT_VERTEX,
-					dragMouseX, dragMouseY, mouseX, mouseY);
+			if (applySelection)
+				selector->doSelect(cMesh, Selection::SELECT_VERTEX,
+						dragMouseX, dragMouseY, mouseX, mouseY);
 
 			/* circle selection
 			float r = sqrt((mouseX - dragMouseX)*(mouseX - dragMouseX) +
@@ -797,15 +861,16 @@ void AnimataWindow::draw()
 		{
 			/* TODO: store selected joints prior to dragging and clear only
 			 * currently selected joints */
-			if (!Fl::event_state(FL_SHIFT))
+			if (applySelection)
 				cSkeleton->clearSelection();
 
 			// drawSelectionBox(transDragMouse.x, transDragMouse.y, transMouse.x, transMouse.y);
 			Primitives::drawSelectionBox(dragMouseX, h() - dragMouseY, mouseX, h() - mouseY);
 
 			// use view coordinates as joints are drawn on an ortho layer
-			selector->doSelect(cSkeleton, Selection::SELECT_JOINT,
-				dragMouseX, dragMouseY, mouseX, mouseY);
+			if (applySelection)
+				selector->doSelect(cSkeleton, Selection::SELECT_JOINT,
+					dragMouseX, dragMouseY, mouseX, mouseY);
 		}
 	}
 
@@ -830,8 +895,8 @@ void AnimataWindow::selectVertices(void)
 {
 	if (pointedVertex)
 	{
-		// if CTRL is pressed flip the selection of the current vertex
-		if (Fl::event_state(FL_CTRL))
+		// if SHIFT or CTRL is pressed flip the selection of the current vertex
+		if (Fl::event_state(FL_SHIFT | FL_CTRL))
 		{
 			pointedVertex->flipSelection();
 		}
@@ -1598,6 +1663,8 @@ void AnimataWindow::handleLeftMousePress(void)
 
 	prevMouseX = dragMouseX = mouseX = Fl::event_x();
 	prevMouseY = dragMouseY = mouseY = Fl::event_y();
+	selectionDragging = false;
+	selectionDragToggle = Fl::event_state(FL_SHIFT | FL_CTRL);
 
 	// transform the mouse coordinates based on the transformation of the current layer
 	Vector2D p = transformMouseToWorld(mouseX, mouseY);
@@ -1688,9 +1755,9 @@ void AnimataWindow::handleLeftMousePress(void)
 		case ANIMATA_MODE_SKELETON_SELECT:
 			if (pointedJoint)
 			{
-				/* if CTRL is pressed flip the selection of the current
+				/* if SHIFT or CTRL is pressed flip the selection of the current
 				 * joint */
-				if (Fl::event_state(FL_CTRL))
+				if (Fl::event_state(FL_SHIFT | FL_CTRL))
 				{
 					pointedJoint->flipSelection();
 				}
@@ -1708,7 +1775,7 @@ void AnimataWindow::handleLeftMousePress(void)
 			else
 			if (pointedBone)
 			{
-				if (Fl::event_state(FL_CTRL))
+				if (Fl::event_state(FL_SHIFT | FL_CTRL))
 				{
 					pointedBone->flipSelection();
 				}
@@ -1777,6 +1844,8 @@ void AnimataWindow::handleRightMousePress()
 {
 	prevMouseX = dragMouseX = mouseX = Fl::event_x();
 	prevMouseY = dragMouseY = mouseY = Fl::event_y();
+	selectionDragging = false;
+	selectionDragToggle = false;
 
 	// transform the mouse coordinates based on the transformation of the current layer
 	Vector2D p = transformMouseToWorld(mouseX, mouseY);
@@ -1786,6 +1855,25 @@ void AnimataWindow::handleRightMousePress()
 
 void AnimataWindow::handleLeftMouseRelease()
 {
+	if (selectionDragging && selectionDragToggle)
+	{
+		make_current();
+
+		if (!pointedVertex && !pointedFace &&
+				(ui->settings.mode == ANIMATA_MODE_MESH_SELECT
+					|| ui->settings.mode == ANIMATA_MODE_ATTACH_VERTICES))
+		{
+			selector->doToggleSelect(cMesh, Selection::SELECT_VERTEX,
+					dragMouseX, dragMouseY, mouseX, mouseY);
+		}
+		else if (!pointedJoint && !pointedBone &&
+			ui->settings.mode == ANIMATA_MODE_SKELETON_SELECT)
+		{
+			selector->doToggleSelect(cSkeleton, Selection::SELECT_JOINT,
+				dragMouseX, dragMouseY, mouseX, mouseY);
+		}
+	}
+
 	if ((ui->settings.mode == ANIMATA_MODE_MESH_SELECT) && pointedVertex)
 	{
 		pointedVertex = NULL;
@@ -1822,12 +1910,12 @@ void AnimataWindow::handleLeftMouseRelease()
 				 * clear the selection if no SHIFT or CTRL is pressed */
 				if (!dragging)
 				{
-					if (!Fl::event_state(FL_SHIFT | FL_CTRL))
+					if (!selectionDragToggle)
 						cSkeleton->clearSelection();
-					/* select the current joint if CTRL is not pressed,
+					/* select the current joint if toggle was not active,
 					 * because the selection has been flipped already on
 					 * mouse button press */
-					if (!Fl::event_state(FL_CTRL))
+					if (!selectionDragToggle)
 						pointedJoint->selected = true;
 				}
 				else
@@ -1841,9 +1929,9 @@ void AnimataWindow::handleLeftMouseRelease()
 			{
 				if (!dragging)
 				{
-					if (!Fl::event_state(FL_SHIFT | FL_CTRL))
+					if (!selectionDragToggle)
 						cSkeleton->clearSelection();
-					if (!Fl::event_state(FL_CTRL))
+					if (!selectionDragToggle)
 						pointedBone->selected = true;
 				}
 				else
@@ -1864,6 +1952,8 @@ void AnimataWindow::handleLeftMouseRelease()
 	}
 
 	dragging = false;
+	selectionDragging = false;
+	selectionDragToggle = false;
 
 	if (mouseHistoryTransactionActive)
 	{
@@ -1875,6 +1965,8 @@ void AnimataWindow::handleLeftMouseRelease()
 void AnimataWindow::handleRightMouseRelease()
 {
 	dragging = false;
+	selectionDragging = false;
+	selectionDragToggle = false;
 }
 
 void AnimataWindow::handleMouseMotion(void)
@@ -1894,6 +1986,7 @@ void AnimataWindow::handleMouseDrag(void)
 	mouseY = Fl::event_y();
 
 	dragging = true;
+	selectionDragging = Fl::event_button1();
 	Vector2D dragTrans = transformMouseToWorld(dragMouseX, dragMouseY);
 
 	// transform the mouse coordinates based on the transformation of the current layer
@@ -2049,8 +2142,25 @@ int AnimataWindow::handle(int event)
 		case FL_KEYDOWN:
 			// FIXME: if window looses its focus, it wont get any keyboard event
 			// should the main parent window check for keyboard events?
-			if(Fl::event_key() == FL_Escape)
-				return 1;
+			{
+				int key = Fl::event_key();
+				if(key == FL_Escape)
+				{
+					cancelCurrentAction();
+					return 1;
+				}
+				if((Fl::event_state(FL_ALT) && (key == 'p' || key == 'P')) ||
+					(Fl::event_command() && (key == FL_Enter || key == FL_KP_Enter)))
+				{
+					toggleSimulation();
+					return 1;
+				}
+				if(Fl::event_command() && (key == 'f' || key == 'F'))
+				{
+					toggleOutputFullscreen();
+					return 1;
+				}
+			}
 			if (Fl::event_command())
 			{
 				switch (Fl::event_key())
@@ -2107,6 +2217,19 @@ void AnimataWindow::setJointPrefsFromUI(enum ANIMATA_PREFERENCES prefParam, void
 	beginHistoryGesture();
 	cSkeleton->setSelectedJointParameters(prefParam, value);
 	endHistoryGesture();
+
+	if (prefParam == PREFS_JOINT_OSC && allJoints)
+	{
+		vector<Joint *>::iterator j = allJoints->begin();
+		for (; j < allJoints->end(); j++)
+		{
+			if ((*j)->selected)
+			{
+				setJointUIPrefs(*j);
+				break;
+			}
+		}
+	}
 }
 
 /**

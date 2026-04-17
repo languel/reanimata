@@ -248,6 +248,12 @@ int Playback::handle(int event)
 			return 1;
 			break;
 		case FL_KEYDOWN:
+			if(Fl::event_command() &&
+				(Fl::event_key() == 'f' || Fl::event_key() == 'F'))
+			{
+				setFullscreenEnabled(!fullscreen);
+				return 1;
+			}
 			// do not quit if esc is pressed
 			if(Fl::event_key() == FL_Escape)
 				return 1;

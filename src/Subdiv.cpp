@@ -74,30 +74,35 @@ Subdivision::Subdivision(int p_count, Vector2D *points)
 	float minx, miny, maxx, maxy;
 	minx = FLT_MAX;
 	miny = FLT_MAX;
-	maxx = FLT_MIN;
-	maxy = FLT_MIN;
+	maxx = -FLT_MAX;
+	maxy = -FLT_MAX;
 	for (int i = 0; i < p_count; i++)
 	{
 		if (points[i].x < minx)
 			minx = points[i].x;
-		else if (points[i].x > maxx)
+		if (points[i].x > maxx)
 			maxx = points[i].x;
 		if (points[i].y < miny)
 			miny = points[i].y;
-		else if (points[i].y > maxy)
+		if (points[i].y > maxy)
 			maxy = points[i].y;
 	}
 
-	// bounding triangle
+	// bounding triangle, centered on the input point bounds
 	float w = maxx - minx;
 	float h = maxy - miny;
+	float d = w > h ? w : h;
+	if (d < EPS)
+		d = 1.0f;
+	float cx = (minx + maxx) * 0.5f;
+	float cy = (miny + maxy) * 0.5f;
 
-	points[p_count].x = w/2;
-	points[p_count].y = h/2 - h*10;
-	points[p_count+1].x = w/2 + w*10;
-	points[p_count+1].y = h/2 + h*10;
-	points[p_count+2].x = w/2 - w*10;
-	points[p_count+2].y = h/2 + h*10;
+	points[p_count].x = cx;
+	points[p_count].y = cy - d*10;
+	points[p_count+1].x = cx + d*10;
+	points[p_count+1].y = cy + d*10;
+	points[p_count+2].x = cx - d*10;
+	points[p_count+2].y = cy + d*10;
 
 	Edge *ea = Edge::make_edge();
 	ea->endpoints(p_count, p_count+1);
@@ -315,4 +320,3 @@ void Subdivision::get_faces(FACE_PROC face_proc, Mesh *m)
 		}
 	}
 }
-

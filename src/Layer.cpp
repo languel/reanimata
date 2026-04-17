@@ -48,7 +48,7 @@ Layer::Layer(Layer *p)
 	mesh = new Mesh();
 	skeleton = new Skeleton();
 
-	sprintf(name, "layer_%04d", Layer::layerCount);
+	sprintf(name, "l%02d", Layer::layerCount);
 	Layer::layerCount++;
 
 	x = y = z = 0.f;
@@ -378,4 +378,3 @@ void Layer::setVisibility(bool v)
 	for (; l < layers->end(); l++)
 		(*l)->setVisibility(v);
 }
-

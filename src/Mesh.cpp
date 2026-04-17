@@ -40,6 +40,62 @@
 
 using namespace Animata;
 
+struct TriangulationPoint
+{
+	int index;
+	float x;
+	float y;
+};
+
+static bool triangulationPointSortPredicate(const TriangulationPoint &a,
+		const TriangulationPoint &b)
+{
+	if (a.x < b.x)
+		return true;
+	if (a.x > b.x)
+		return false;
+	if (a.y < b.y)
+		return true;
+	if (a.y > b.y)
+		return false;
+	return a.index < b.index;
+}
+
+static float vertexDistanceSquared(Vertex *a, Vertex *b)
+{
+	float dx = a->coord.x - b->coord.x;
+	float dy = a->coord.y - b->coord.y;
+	return dx*dx + dy*dy;
+}
+
+static bool triangleWithinEdgeThreshold(Vertex *v0, Vertex *v1, Vertex *v2)
+{
+	if (!ui)
+		return true;
+
+	int threshold = ui->settings.triangulateAlphaThreshold;
+	if (threshold <= 0)
+		return true;
+
+	float thresholdSquared = threshold * threshold;
+	return vertexDistanceSquared(v0, v1) <= thresholdSquared &&
+		vertexDistanceSquared(v1, v2) <= thresholdSquared &&
+		vertexDistanceSquared(v2, v0) <= thresholdSquared;
+}
+
+static int triangulateAlphaThreshold(void)
+{
+	if (!ui)
+		return 0;
+
+	int threshold = ui->settings.triangulateAlphaThreshold;
+	if (threshold < 0)
+		return 0;
+	if (threshold > 255)
+		return 255;
+	return threshold;
+}
+
 /**
  * Creates a new default mesh without an attached texture.
  */
@@ -53,6 +109,7 @@ Mesh::Mesh()
 	pFace = NULL;
 
 	textureAlpha = 1.0f;
+	triangulatePointIndices = NULL;
 }
 
 /**
@@ -162,12 +219,30 @@ int Mesh::getSelectedVerticesCount(void)
  */
 void Mesh::select(unsigned i, int type)
 {
+	setSelection(i, type, true);
+}
+
+void Mesh::setSelection(unsigned i, int type, bool selected)
+{
 	switch(type)
 	{
 		case Selection::SELECT_VERTEX:
 			if(i < vertices->size())
 			{
-				(*vertices)[i]->selected = true;
+				(*vertices)[i]->selected = selected;
+			}
+			break;
+	}
+}
+
+void Mesh::flipSelection(unsigned i, int type)
+{
+	switch(type)
+	{
+		case Selection::SELECT_VERTEX:
+			if(i < vertices->size())
+			{
+				(*vertices)[i]->selected = !(*vertices)[i]->selected;
 			}
 			break;
 	}
@@ -204,27 +279,38 @@ void Mesh::triangulateSelected(void)
 
 	/* create an array of the selected points */
 	Vector2D *points = new Vector2D[selectedCount + 3];
-	selectedPointIndices = new int[selectedCount + 3];
+	triangulatePointIndices = new int[selectedCount + 3];
+	vector<TriangulationPoint> triangulationPoints;
 
 	int pCount = vertices->size();
-	int j = 0;
 	for (int i = 0; i < pCount; i++)
 	{
 		Vertex *v = (*vertices)[i];
 
 		if (v->selected)
 		{
-			points[j].x = v->coord.x;
-			points[j].y = v->coord.y;
-			selectedPointIndices[j] = i; /* store the original point index */
-			j++;
+			TriangulationPoint p;
+			p.index = i;
+			p.x = v->coord.x;
+			p.y = v->coord.y;
+			triangulationPoints.push_back(p);
 		}
+	}
+
+	sort(triangulationPoints.begin(), triangulationPoints.end(),
+			triangulationPointSortPredicate);
+
+	for (int i = 0; i < selectedCount; i++)
+	{
+		points[i].x = triangulationPoints[i].x;
+		points[i].y = triangulationPoints[i].y;
+		triangulatePointIndices[i] = triangulationPoints[i].index;
 	}
 
 	/* delete faces of selected vertices */
 	for (int s = 0; s < selectedCount; s++)
 	{
-		Vertex *v = (*vertices)[selectedPointIndices[s]];
+		Vertex *v = (*vertices)[triangulatePointIndices[s]];
 		for (int i = faces->size() - 1; i >= 0; i--)
 		{
 			Face *face = (*faces)[i];
@@ -252,7 +338,8 @@ void Mesh::triangulateSelected(void)
 
 	delete s;
 	delete [] points;
-	delete [] selectedPointIndices;
+	delete [] triangulatePointIndices;
+	triangulatePointIndices = NULL;
 
 	/* sort the new faces only */
 	sortFaces(faces->begin() + oldFaceCount, faces->end());
@@ -263,14 +350,33 @@ void Mesh::triangulateAll(void)
 	clearFaces();
 
 	int pCount = vertices->size();
+	if (pCount < 3)
+		return;
+
 	// make an array for pCount + 3 elements
 	Vector2D *points = new Vector2D[pCount + 3];
+	triangulatePointIndices = new int[pCount + 3];
+	vector<TriangulationPoint> triangulationPoints;
+
 	for (int i = 0; i < pCount; i++)
 	{
 		Vertex *v = (*vertices)[i];
 
-		points[i].x = v->coord.x;
-		points[i].y = v->coord.y;
+		TriangulationPoint p;
+		p.index = i;
+		p.x = v->coord.x;
+		p.y = v->coord.y;
+		triangulationPoints.push_back(p);
+	}
+
+	sort(triangulationPoints.begin(), triangulationPoints.end(),
+			triangulationPointSortPredicate);
+
+	for (int i = 0; i < pCount; i++)
+	{
+		points[i].x = triangulationPoints[i].x;
+		points[i].y = triangulationPoints[i].y;
+		triangulatePointIndices[i] = triangulationPoints[i].index;
 	}
 
 	Subdivision *s = new Subdivision(pCount, points);
@@ -284,6 +390,8 @@ void Mesh::triangulateAll(void)
 
 	delete s;
 	delete [] points;
+	delete [] triangulatePointIndices;
+	triangulatePointIndices = NULL;
 
 	sortFaces(); // sort all faces
 }
@@ -310,9 +418,15 @@ void Mesh::triangulate(void)
  **/
 void Mesh::triangulateFaceProc(int p0, int p1, int p2)
 {
-	Vertex *v0 = (*vertices)[p0];
-	Vertex *v1 = (*vertices)[p1];
-	Vertex *v2 = (*vertices)[p2];
+	int i0 = triangulatePointIndices ? triangulatePointIndices[p0] : p0;
+	int i1 = triangulatePointIndices ? triangulatePointIndices[p1] : p1;
+	int i2 = triangulatePointIndices ? triangulatePointIndices[p2] : p2;
+	Vertex *v0 = (*vertices)[i0];
+	Vertex *v1 = (*vertices)[i1];
+	Vertex *v2 = (*vertices)[i2];
+
+	if (!triangleWithinEdgeThreshold(v0, v1, v2))
+		return;
 
 	if (attachedTexture)
 	{
@@ -341,7 +455,7 @@ void Mesh::triangulateFaceProc(int p0, int p1, int p2)
 
 		int alpha = attachedTexture->getTriangleAlpha(t0x, t0y,
 				t1x, t1y, t2x, t2y, 4);
-		if (alpha < ui->settings.triangulateAlphaThreshold)
+		if (alpha < triangulateAlphaThreshold())
 			return;
 	}
 
@@ -358,12 +472,15 @@ void Mesh::triangulateFaceProc(int p0, int p1, int p2)
 void Mesh::triangulateFaceProcSelected(int p0, int p1, int p2)
 {
 	/* translate selected point indices to original point indices */
-	int i0 = selectedPointIndices[p0];
-	int i1 = selectedPointIndices[p1];
-	int i2 = selectedPointIndices[p2];
+	int i0 = triangulatePointIndices[p0];
+	int i1 = triangulatePointIndices[p1];
+	int i2 = triangulatePointIndices[p2];
 	Vertex *v0 = (*vertices)[i0];
 	Vertex *v1 = (*vertices)[i1];
 	Vertex *v2 = (*vertices)[i2];
+
+	if (!triangleWithinEdgeThreshold(v0, v1, v2))
+		return;
 
 	if (attachedTexture)
 	{
@@ -392,7 +509,7 @@ void Mesh::triangulateFaceProcSelected(int p0, int p1, int p2)
 
 		int alpha = attachedTexture->getTriangleAlpha(t0x, t0y,
 				t1x, t1y, t2x, t2y, 4);
-		if (alpha < ui->settings.triangulateAlphaThreshold)
+		if (alpha < triangulateAlphaThreshold())
 			return;
 	}
 	addFace(v0, v1, v2);
@@ -760,5 +877,3 @@ void Mesh::draw(int mode, int active)
 	}
 
 }
-
-

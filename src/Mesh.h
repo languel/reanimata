@@ -51,7 +51,7 @@ class Mesh : public Drawable
 		Face					*pFace;						///< face below the mouse cursor
 
 		float					textureAlpha;				///< texture alpha for drawing
-		int						*selectedPointIndices;		///< helper array for triangulateSelected()
+		int						*triangulatePointIndices;	///< helper array for triangulation point order
 
 		int getSelectedVerticesCount(void);
 		void triangulateSelected(void);
@@ -131,10 +131,11 @@ class Mesh : public Drawable
 
 		virtual void draw(int mode, int active = 1);
 		virtual void select(unsigned i, int type);
+		virtual void setSelection(unsigned i, int type, bool selected);
+		virtual void flipSelection(unsigned i, int type);
 		virtual void circleSelect(unsigned i, int type, int xc, int yc, float r);
 };
 
 } /* namespace Animata */
 
 #endif
-

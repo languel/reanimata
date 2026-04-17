@@ -3,7 +3,7 @@ version 1.0108
 header_name {.h} 
 code_name {.cpp}
 decl {class Fl_Eval_Slider;} {public
-} 
+}
 
 class AnimataUI {open
 } {
@@ -16,7 +16,10 @@ class AnimataUI {open
     Fl_Window window {
       label Reanimata
       callback {if (Fl::event()==FL_SHORTCUT && Fl::event_key()==FL_Escape) 
-   return; // ignore Escape} open
+{
+   editorBox->cancelCurrentAction();
+   return;
+}} open
       xywh {419 53 855 650} type Double box BORDER_BOX color 0 selection_color 7 resizable
       code0 {\#include <stdlib.h>}
       code1 {\#include "animata.h"}
@@ -99,7 +102,7 @@ exit(0);}
           }
           MenuItem {} {
             label {OSC Help}
-            callback {fl_message("OSC Help\\n\\nNetwork:\\nReceive: UDP 7110\\nSend: localhost:7111\\n\\nIncoming messages use object names or glob-style patterns:\\n/anibone <bone> <t 0..1>\\n/joint <joint> <x> <y>\\n/layervis <layer> <0|1>\\n/layeralpha <layer> <alpha>\\n/layerpos <layer> <x> <y> [z]\\n/layerdeltapos <layer> <dx> <dy>\\n\\nOutgoing joint messages:\\n/joint <joint> <x> <y>\\nSent about 25 times per second for named joints with OSC enabled.\\n\\nTip: name layers, bones, and joints before building OSC patches. The joint OSC checkbox is only needed for outgoing joint publishing; incoming /joint control works without it.");}
+            callback {fl_message("OSC Help\\n\\nNetwork:\\nReceive: UDP 7110\\nSend: localhost:7111\\n\\nIncoming messages use object names or glob-style patterns:\\n/anibone <bone> <t 0..1>\\n/joint <joint> <x> <y>\\n/layervis <layer> <0|1>\\n/layeralpha <layer> <alpha>\\n/layerpos <layer> <x> <y> [z]\\n/layerdeltapos <layer> <dx> <dy>\\n\\nOutgoing joint messages:\\n/joint <joint> <x> <y>\\nSent about 25 times per second for named joints with OSC enabled. Blank joints are auto-named j01, j02, etc. when OSC is enabled.\\n\\nTip: name layers, bones, and joints before building OSC patches. The joint OSC checkbox is only needed for outgoing joint publishing; incoming /joint control works without it.");}
             xywh {0 0 30 20} labelsize 12
           }
           MenuItem {} {
@@ -251,9 +254,9 @@ o->clear();}
             tooltip {(D)} xywh {15 625 90 20} type Radio box BORDER_BOX down_box BORDER_BOX shortcut 0x64 color 30 selection_color 3 labelsize 10 labelcolor 7 when 1
           }
           Fl_Value_Slider {} {
-            label threshold
+            label {max edge}
             callback {settings.triangulateAlphaThreshold = (int)(o->value());}
-            xywh {208 556 175 17} type Horizontal box BORDER_BOX color 30 selection_color 3 labeltype NO_LABEL labelsize 10 labelcolor 7 align 5 maximum 255 step 1 value 100 textcolor 7
+            tooltip {Maximum triangle edge length. Also used as alpha cutoff when an image texture is attached.} xywh {208 556 175 17} type Horizontal box BORDER_BOX color 30 selection_color 3 labeltype NO_LABEL labelsize 10 labelcolor 7 align 5 maximum 1000 step 1 value 100 textcolor 7
           }
         }
         Fl_Group {} {
@@ -327,7 +330,7 @@ editorBox->setJointPrefsFromUI(PREFS_JOINT_FIXED, &tempStorage);}
               }
               Fl_Check_Button jointOSC {
                 label OSC
-                tooltip {Send this joint as OSC: /joint <joint> <x> <y> to localhost:7111. Incoming /joint control does not require this checkbox.}
+                tooltip {Send this joint as OSC: /joint <joint> <x> <y> to localhost:7111. Blank joints are auto-named j01, j02, etc. Incoming /joint control does not require this checkbox.}
                 callback {tempStorage.i = o->value();
 editorBox->setJointPrefsFromUI(PREFS_JOINT_OSC, &tempStorage);}
                 xywh {185 610 50 20} box BORDER_BOX down_box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7
@@ -419,16 +422,22 @@ if (mmax < mult)
                 xywh {185 580 450 17} type Horizontal box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7 align 4 minimum 0.01 value 1 textcolor 22
               }
               Fl_Button {} {
-                label Attach
+                label {Attach Selected}
                 callback {editorBox->attachVertices();
 o->clear();}
                 tooltip {(SHIFT+A)} xywh {140 621 100 20} box BORDER_BOX down_box BORDER_BOX shortcut 0x10061 color 30 selection_color 3 labelsize 10 labelcolor 7
               }
               Fl_Button {} {
+                label {Auto Weights}
+                callback {editorBox->autoWeightVertices();
+o->clear();}
+                tooltip {Attach selected vertices to nearest selected bones} xywh {245 621 100 20} box BORDER_BOX down_box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7
+              }
+              Fl_Button {} {
                 label Disattach
                 callback {editorBox->disattachVertices();
 o->clear();}
-                tooltip {(SHIFT+D)} xywh {245 621 100 20} box BORDER_BOX down_box BORDER_BOX shortcut 0x10064 color 30 selection_color 3 labelsize 10 labelcolor 7
+                tooltip {(SHIFT+D)} xywh {350 621 100 20} box BORDER_BOX down_box BORDER_BOX shortcut 0x10064 color 30 selection_color 3 labelsize 10 labelcolor 7
               }
             }
             Fl_Group noPrefs {open
@@ -441,10 +450,10 @@ o->clear();}
           tooltip {Set up animation settings in this tab.} xywh {0 525 2048 135} box BORDER_BOX color 30 selection_color 30 labelsize 11 labelcolor 7 hide
           code0 {o->resizable(NULL);}
         } {
-          Fl_Light_Button {} {
+          Fl_Light_Button playSimulationToggle {
             label {play simulation}
             callback {settings.playSimulation = o->value();}
-            xywh {15 535 95 20} box BORDER_BOX down_box BORDER_BOX shortcut 0x20 value 1 color 30 labelsize 10 labelcolor 7
+            tooltip {(Space, Option+P, Cmd+Enter)} xywh {15 535 95 20} box BORDER_BOX down_box BORDER_BOX shortcut 0x20 value 1 color 30 labelsize 10 labelcolor 7
           }
           Fl_Value_Slider {} {
             label iteration
@@ -465,7 +474,8 @@ o->clear();}
 
 settings.gravityX = -sin(a);
 settings.gravityY = cos(a);}
-            private xywh {135 570 35 35} type Line box OVAL_FRAME color 0 maximum 360 step 1
+            private xywh {135 570 35 35} type Line box OVAL_FRAME color 30 selection_color 3 maximum 360 step 1
+            class GravityDial
             code0 {o->angles(0, 360);}
           }
         }
@@ -901,6 +911,19 @@ if(subLayers)
   }
   decl {union { int i; float f; const char *str; } tempStorage /* temporary storage space for returning values as void * */;} {}
 } 
+
+class GravityDial {: {public Fl_Dial}
+} {
+  decl {\#include <FL/fl_draw.H>} {}
+  Function {GravityDial(int X, int Y, int W, int H, const char *L) : Fl_Dial(X, Y, W, H, L)} {} {}
+  Function {draw()} {} {
+    code {Fl_Dial::draw();
+fl_color(active_r() ? FL_BLACK : fl_inactive(FL_BLACK));
+fl_line_style(FL_SOLID, 1);
+fl_arc(x() + 1, y() + 1, w() - 2, h() - 2, 0.0, 360.0);
+fl_line_style(0);} {}
+  }
+}
 
 class Fl_Eval_Slider {: {public Fl_Slider}
 } {

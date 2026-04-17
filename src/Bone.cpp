@@ -318,15 +318,8 @@ float Bone::getViewRadius()
  **/
 void Bone::attachVertices(vector<Vertex *> *verts)
 {
-	unsigned count = verts->size();
-
-	/* clear previously attached vertices */
-	disattachVertices();
-
-	dsts = new float[count];
-	weights = new float[count];
-	sa = new float[count];
-	ca = new float[count];
+	if (!verts || verts->empty())
+		return;
 
 	float x0 = j0->x;
 	float y0 = j0->y;
@@ -343,7 +336,24 @@ void Bone::attachVertices(vector<Vertex *> *verts)
 	dx /= dCurrent;
 	dy /= dCurrent;
 
-	for (unsigned i = 0; i < count; i++)
+	vector<Vertex *> newAttachedVertices;
+	vector<float> newDsts;
+	vector<float> newWeights;
+	vector<float> newSa;
+	vector<float> newCa;
+
+	vector<Vertex *>::size_type oldCount = attachedVertices->size();
+	for (vector<Vertex *>::size_type i = 0; i < oldCount; i++)
+	{
+		newAttachedVertices.push_back((*attachedVertices)[i]);
+		newDsts.push_back(dsts ? dsts[i] : 0.0f);
+		newWeights.push_back(weights ? weights[i] : BONE_MINIMAL_WEIGHT);
+		newSa.push_back(sa ? sa[i] : 0.0f);
+		newCa.push_back(ca ? ca[i] : 0.0f);
+	}
+
+	bool changed = false;
+	for (vector<Vertex *>::size_type i = 0; i < verts->size(); i++)
 	{
 		Vertex *v = (*verts)[i];
 
@@ -353,25 +363,63 @@ void Bone::attachVertices(vector<Vertex *> *verts)
 			float vy = v->coord.y;
 			float vd = sqrt((x - vx) * (x - vx) + (y - vy) * (y - vy));
 
-			dsts[i] = vd;
-
 			float vdnorm = vd / (attachRadiusMult * dOrig * .5f);
+			float vertexWeight = BONE_MINIMAL_WEIGHT;
+			if (vdnorm < 1)
+				vertexWeight = pow(1.0 - vdnorm, 1.0 / falloff);
 
-			if (vdnorm >= 1)
+			float a = atan2(vy - y, vx - x) - alpha;
+			float vertexSa = vd * (sin(a));
+			float vertexCa = vd * (cos(a));
+
+			vector<Vertex *>::size_type vi;
+			for (vi = 0; vi < newAttachedVertices.size(); vi++)
 			{
-				weights[i] = BONE_MINIMAL_WEIGHT;
+				if (newAttachedVertices[vi] == v)
+					break;
+			}
+
+			if (vi < newAttachedVertices.size())
+			{
+				newDsts[vi] = vd;
+				newWeights[vi] = vertexWeight;
+				newSa[vi] = vertexSa;
+				newCa[vi] = vertexCa;
 			}
 			else
 			{
-				weights[i] = pow(1.0 - vdnorm, 1.0 / falloff);
+				newAttachedVertices.push_back(v);
+				newDsts.push_back(vd);
+				newWeights.push_back(vertexWeight);
+				newSa.push_back(vertexSa);
+				newCa.push_back(vertexCa);
 			}
-
-			float a = atan2(vy - y, vx - x) - alpha;
-			sa[i] = vd * (sin(a));
-			ca[i] = vd * (cos(a));
-
-			attachedVertices->push_back(v);
+			changed = true;
 		}
+	}
+
+	if (!changed)
+		return;
+
+	delete [] dsts;
+	delete [] weights;
+	delete [] sa;
+	delete [] ca;
+
+	vector<Vertex *>::size_type count = newAttachedVertices.size();
+	dsts = count ? new float[count] : NULL;
+	weights = count ? new float[count] : NULL;
+	sa = count ? new float[count] : NULL;
+	ca = count ? new float[count] : NULL;
+
+	attachedVertices->clear();
+	for (vector<Vertex *>::size_type i = 0; i < count; i++)
+	{
+		attachedVertices->push_back(newAttachedVertices[i]);
+		dsts[i] = newDsts[i];
+		weights[i] = newWeights[i];
+		sa[i] = newSa[i];
+		ca[i] = newCa[i];
 	}
 }
 

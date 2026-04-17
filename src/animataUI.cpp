@@ -31,7 +31,8 @@ void show_osc_help() {
       "/layerdeltapos <layer> <dx> <dy>\n\n"
       "Outgoing joint messages:\n"
       "/joint <joint> <x> <y>\n"
-      "Sent about 25 times per second for named joints with OSC enabled.\n\n"
+      "Sent about 25 times per second for named joints with OSC enabled. "
+      "Blank joints are auto-named j01, j02, etc. when OSC is enabled.\n\n"
       "Tip: name layers, bones, and joints before building OSC patches. "
       "The joint OSC checkbox is only needed for outgoing joint publishing; "
       "incoming /joint control works without it.");
@@ -53,9 +54,22 @@ void set_int_input_value(Fl_Int_Input *input, int value) {
 
 }
 
+GravityDial::GravityDial(int X, int Y, int W, int H, const char *L) : Fl_Dial(X, Y, W, H, L) {}
+
+void GravityDial::draw() {
+  Fl_Dial::draw();
+  fl_color(active_r() ? FL_BLACK : fl_inactive(FL_BLACK));
+  fl_line_style(FL_SOLID, 1);
+  fl_arc(x() + 1, y() + 1, w() - 2, h() - 2, 0.0, 360.0);
+  fl_line_style(0);
+}
+
 void AnimataUI::cb_window_i(Fl_Double_Window*, void*) {
   if (Fl::event()==FL_SHORTCUT && Fl::event_key()==FL_Escape) 
-   return; // ignore Escape;
+  {
+   editorBox->cancelCurrentAction();
+   return;
+  }
 }
 void AnimataUI::cb_window(Fl_Double_Window* o, void* v) {
   ((AnimataUI*)(o->user_data()))->cb_window_i(o,v);
@@ -464,6 +478,14 @@ void AnimataUI::cb_Attach(Fl_Button* o, void* v) {
   ((AnimataUI*)(o->parent()->parent()->parent()->parent()->parent()->user_data()))->cb_Attach_i(o,v);
 }
 
+void AnimataUI::cb_autoWeights_i(Fl_Button* o, void*) {
+  editorBox->autoWeightVertices();
+o->clear();
+}
+void AnimataUI::cb_autoWeights(Fl_Button* o, void* v) {
+  ((AnimataUI*)(o->parent()->parent()->parent()->parent()->parent()->user_data()))->cb_autoWeights_i(o,v);
+}
+
 void AnimataUI::cb_Disattach_i(Fl_Button* o, void*) {
   editorBox->disattachVertices();
 o->clear();
@@ -864,7 +886,8 @@ AnimataUI::AnimataUI() {
           o->callback((Fl_Callback*)cb_Create, (void*)(ANIMATA_MODE_MESH_DELETE));
           o->when(FL_WHEN_CHANGED);
         } // Fl_Button* o
-        { Fl_Value_Slider* o = new Fl_Value_Slider(208, 556, 175, 17, "threshold");
+        { Fl_Value_Slider* o = new Fl_Value_Slider(208, 556, 175, 17, "max edge");
+          o->tooltip("Maximum triangle edge length. Also used as alpha cutoff when an image texture is attached.");
           o->type(1);
           o->box(FL_BORDER_BOX);
           o->color((Fl_Color)30);
@@ -872,7 +895,7 @@ AnimataUI::AnimataUI() {
           o->labeltype(FL_NO_LABEL);
           o->labelsize(10);
           o->labelcolor(FL_BACKGROUND2_COLOR);
-          o->maximum(255);
+          o->maximum(1000);
           o->step(1);
           o->value(100);
           o->textcolor(7);
@@ -1019,7 +1042,7 @@ AnimataUI::AnimataUI() {
               jointOSC->selection_color((Fl_Color)3);
               jointOSC->labelsize(10);
               jointOSC->labelcolor(FL_BACKGROUND2_COLOR);
-              jointOSC->tooltip("Send this joint as OSC: /joint <joint> <x> <y> to localhost:7111. Incoming /joint control does not require this checkbox.");
+              jointOSC->tooltip("Send this joint as OSC: /joint <joint> <x> <y> to localhost:7111. Blank joints are auto-named j01, j02, etc. Incoming /joint control does not require this checkbox.");
               jointOSC->callback((Fl_Callback*)cb_jointOSC);
             } // Fl_Check_Button* jointOSC
             jointPrefs->end();
@@ -1157,7 +1180,7 @@ AnimataUI::AnimataUI() {
               attachFalloff->callback((Fl_Callback*)cb_attachFalloff);
               attachFalloff->align(FL_ALIGN_LEFT);
             } // Fl_Value_Slider* attachFalloff
-            { Fl_Button* o = new Fl_Button(140, 621, 100, 20, "Attach");
+            { Fl_Button* o = new Fl_Button(140, 621, 100, 20, "Attach Selected");
               o->tooltip("(SHIFT+A)");
               o->box(FL_BORDER_BOX);
               o->down_box(FL_BORDER_BOX);
@@ -1168,7 +1191,17 @@ AnimataUI::AnimataUI() {
               o->labelcolor(FL_BACKGROUND2_COLOR);
               o->callback((Fl_Callback*)cb_Attach);
             } // Fl_Button* o
-            { Fl_Button* o = new Fl_Button(245, 621, 100, 20, "Disattach");
+            { Fl_Button* o = new Fl_Button(245, 621, 100, 20, "Auto Weights");
+              o->tooltip("Attach selected vertices to nearest selected bones");
+              o->box(FL_BORDER_BOX);
+              o->down_box(FL_BORDER_BOX);
+              o->color((Fl_Color)30);
+              o->selection_color((Fl_Color)3);
+              o->labelsize(10);
+              o->labelcolor(FL_BACKGROUND2_COLOR);
+              o->callback((Fl_Callback*)cb_autoWeights);
+            } // Fl_Button* o
+            { Fl_Button* o = new Fl_Button(350, 621, 100, 20, "Disattach");
               o->tooltip("(SHIFT+D)");
               o->box(FL_BORDER_BOX);
               o->down_box(FL_BORDER_BOX);
@@ -1200,7 +1233,9 @@ AnimataUI::AnimataUI() {
         o->labelsize(11);
         o->labelcolor(FL_BACKGROUND2_COLOR);
         o->hide();
-        { Fl_Light_Button* o = new Fl_Light_Button(15, 535, 95, 20, "play simulation");
+        { playSimulationToggle = new Fl_Light_Button(15, 535, 95, 20, "play simulation");
+          Fl_Light_Button* o = playSimulationToggle;
+          o->tooltip("(Space, Option+P, Cmd+Enter)");
           o->box(FL_BORDER_BOX);
           o->down_box(FL_BORDER_BOX);
           o->value(1);
@@ -1245,10 +1280,11 @@ AnimataUI::AnimataUI() {
           o->callback((Fl_Callback*)cb_);
           o->align(FL_ALIGN_RIGHT);
         } // Fl_Value_Slider* o
-        { Fl_Dial* o = new Fl_Dial(135, 570, 35, 35);
+        { GravityDial* o = new GravityDial(135, 570, 35, 35);
           o->type(1);
           o->box(FL_OVAL_FRAME);
-          o->color(FL_FOREGROUND_COLOR);
+          o->color((Fl_Color)30);
+          o->selection_color((Fl_Color)3);
           o->maximum(360);
           o->step(1);
           o->callback((Fl_Callback*)cb_1);
@@ -1650,6 +1686,7 @@ AnimataUI::AnimataUI() {
           }, this);
         } // Fl_Check_Button* outputTitlebarToggle
         { outputFullscreenToggle = new Fl_Check_Button(465, 595, 95, 20, "fullscreen");
+          outputFullscreenToggle->tooltip("(Cmd+F)");
           outputFullscreenToggle->down_box(FL_BORDER_BOX);
           outputFullscreenToggle->color((Fl_Color)30);
           outputFullscreenToggle->selection_color((Fl_Color)3);
