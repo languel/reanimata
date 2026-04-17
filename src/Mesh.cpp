@@ -96,16 +96,26 @@ static int triangulateAlphaThreshold(void)
 	return threshold;
 }
 
+void MeshEdge::move(float dx, float dy)
+{
+	v[0]->coord.x += dx;
+	v[0]->coord.y += dy;
+	v[1]->coord.x += dx;
+	v[1]->coord.y += dy;
+}
+
 /**
  * Creates a new default mesh without an attached texture.
  */
 Mesh::Mesh()
 {
 	vertices = new vector<Vertex*>;
+	edges = new vector<MeshEdge*>;
 	faces = new vector<Face*>;
 
 	attachedTexture = NULL;
 	pVertex = NULL;
+	pEdge = NULL;
 	pFace = NULL;
 
 	textureAlpha = 1.0f;
@@ -124,6 +134,15 @@ Mesh::~Mesh()
 			delete *v;					// free vertices from memory
 		vertices->clear();				// clear all vector elements
 		delete vertices;
+	}
+
+	if (edges)
+	{
+		vector<MeshEdge *>::iterator e = edges->begin();
+		for (; e < edges->end(); e++)
+			delete *e;
+		edges->clear();
+		delete edges;
 	}
 
 	if (faces)
@@ -145,6 +164,31 @@ Vertex *Mesh::addVertex(float x, float y)
 	Vertex *v = new Vertex(vector);
 	vertices->push_back(v);
 	return v;
+}
+
+/**
+ * Creates a new edge based on the given vertices, and adds it to the mesh.
+ * If there is already an edge between these vertices, or the vertices aren't
+ * different, nothing happens.
+ */
+MeshEdge *Mesh::addEdge(Vertex *v0, Vertex *v1)
+{
+	if (!v0 || !v1 || v0 == v1)
+		return NULL;
+
+	for (unsigned i = 0; i < edges->size(); i++)
+	{
+		MeshEdge *edge = (*edges)[i];
+		if (((edge->v[0] == v0) && (edge->v[1] == v1)) ||
+			((edge->v[0] == v1) && (edge->v[1] == v0)))
+		{
+			return NULL;
+		}
+	}
+
+	MeshEdge *edge = new MeshEdge(v0, v1);
+	edges->push_back(edge);
+	return edge;
 }
 
 /**
@@ -232,6 +276,18 @@ void Mesh::setSelection(unsigned i, int type, bool selected)
 				(*vertices)[i]->selected = selected;
 			}
 			break;
+		case Selection::SELECT_EDGE:
+			if(i < edges->size())
+			{
+				(*edges)[i]->selected = selected;
+			}
+			break;
+		case Selection::SELECT_TRIANGLE:
+			if(i < faces->size())
+			{
+				(*faces)[i]->selected = selected;
+			}
+			break;
 	}
 }
 
@@ -243,6 +299,18 @@ void Mesh::flipSelection(unsigned i, int type)
 			if(i < vertices->size())
 			{
 				(*vertices)[i]->selected = !(*vertices)[i]->selected;
+			}
+			break;
+		case Selection::SELECT_EDGE:
+			if(i < edges->size())
+			{
+				(*edges)[i]->selected = !(*edges)[i]->selected;
+			}
+			break;
+		case Selection::SELECT_TRIANGLE:
+			if(i < faces->size())
+			{
+				(*faces)[i]->selected = !(*faces)[i]->selected;
 			}
 			break;
 	}
@@ -581,7 +649,7 @@ void Mesh::deleteSelectedVertex(void)
 
 	// checking vector elements backwards to be able to iterate and erase at
 	// the same time
-	for (int i = faces->size() - 1; i >= 0; i--)
+	for (int i = (int)faces->size() - 1; i >= 0; i--)
 	{
 		Face *face = (*faces)[i];
 
@@ -595,6 +663,18 @@ void Mesh::deleteSelectedVertex(void)
 		}
 	}
 
+	for (int i = (int)edges->size() - 1; i >= 0; i--)
+	{
+		MeshEdge *edge = (*edges)[i];
+
+		if ((edge->v[0] == selVertex) || (edge->v[1] == selVertex))
+		{
+			vector<MeshEdge *>::iterator edgeIter = edges->begin() + i;
+			delete edge;
+			edges->erase(edgeIter);
+		}
+	}
+
 	//if (hit && selected->type == Selection::SELECT_VERTEX)
 	{
 		delete *iter;			// delete object
@@ -603,6 +683,104 @@ void Mesh::deleteSelectedVertex(void)
 		// current selection points to the next joint after the deleted one
 		selector->clearSelection();
 	}
+}
+
+void Mesh::deleteSelectedVertices(void)
+{
+	for (int i = (int)vertices->size() - 1; i >= 0; i--)
+	{
+		Vertex *selVertex = (*vertices)[i];
+		if (!selVertex->selected)
+			continue;
+
+		for (int j = (int)faces->size() - 1; j >= 0; j--)
+		{
+			Face *face = (*faces)[j];
+			if ((face->v[0] == selVertex) ||
+				(face->v[1] == selVertex) ||
+				(face->v[2] == selVertex))
+			{
+				vector<Face *>::iterator faceIter = faces->begin() + j;
+				delete face;
+				faces->erase(faceIter);
+			}
+		}
+
+		for (int j = (int)edges->size() - 1; j >= 0; j--)
+		{
+			MeshEdge *edge = (*edges)[j];
+			if ((edge->v[0] == selVertex) || (edge->v[1] == selVertex))
+			{
+				vector<MeshEdge *>::iterator edgeIter = edges->begin() + j;
+				delete edge;
+				edges->erase(edgeIter);
+			}
+		}
+
+		vector<Vertex *>::iterator vertexIter = vertices->begin() + i;
+		delete selVertex;
+		vertices->erase(vertexIter);
+	}
+
+	selector->clearSelection();
+}
+
+void Mesh::deleteEdge(MeshEdge *e)
+{
+	if (!e)
+		return;
+
+	for (unsigned i = 0; i < edges->size(); i++)
+	{
+		MeshEdge *edge = (*edges)[i];
+		if (edge == e)
+		{
+			vector<MeshEdge *>::iterator edgeIter = edges->begin() + i;
+			delete edge;
+			edges->erase(edgeIter);
+			selector->clearSelection();
+			break;
+		}
+	}
+}
+
+void Mesh::deleteSelectedEdges(void)
+{
+	for (int i = (int)edges->size() - 1; i >= 0; i--)
+	{
+		MeshEdge *edge = (*edges)[i];
+		if (edge->selected)
+		{
+			vector<MeshEdge *>::iterator edgeIter = edges->begin() + i;
+			delete edge;
+			edges->erase(edgeIter);
+		}
+	}
+
+	selector->clearSelection();
+}
+
+void Mesh::deleteSelectedFaces(void)
+{
+	for (int i = (int)faces->size() - 1; i >= 0; i--)
+	{
+		Face *face = (*faces)[i];
+		if (face->selected)
+		{
+			vector<Face *>::iterator faceIter = faces->begin() + i;
+			delete face;
+			faces->erase(faceIter);
+		}
+	}
+
+	selector->clearSelection();
+}
+
+void Mesh::deleteSelectedItems(void)
+{
+	deleteSelectedFaces();
+	deleteSelectedEdges();
+	deleteSelectedVertices();
 }
 
 /**
@@ -670,6 +848,34 @@ int Mesh::moveSelectedVertices(float dx, float dy)
 	return movedVertices;
 }
 
+int Mesh::moveSelectedEdges(float dx, float dy)
+{
+	int movedVertices = 0;
+	vector<Vertex *> moved;
+
+	for (unsigned i = 0; i < edges->size(); i++)
+	{
+		MeshEdge *edge = (*edges)[i];
+
+		if (edge->selected)
+		{
+			for (unsigned j = 0; j < 2; j++)
+			{
+				Vertex *v = edge->v[j];
+				if (find(moved.begin(), moved.end(), v) != moved.end())
+					continue;
+
+				v->coord.x += dx;
+				v->coord.y += dy;
+				moved.push_back(v);
+				movedVertices++;
+			}
+		}
+	}
+
+	return movedVertices;
+}
+
 /**
  * Returns every selected vertex of the mesh in a newly allocated std::vector.
  * \retval	std::vector<Vertex *>	Vector of the selected vertices.
@@ -732,6 +938,16 @@ void Mesh::clearSelection(void)
 	{
 		(*vertices)[i]->selected = false;
 	}
+
+	for (unsigned i = 0; i < edges->size(); i++)
+	{
+		(*edges)[i]->selected = false;
+	}
+
+	for (unsigned i = 0; i < faces->size(); i++)
+	{
+		(*faces)[i]->selected = false;
+	}
 }
 
 /**
@@ -768,6 +984,7 @@ void Mesh::draw(int mode, int active)
 
 	// select the first vertex from the selection buffer
 	pVertex = NULL;
+	pEdge = NULL;
 	pFace = NULL;
 	for (unsigned int i = 0; i < hit; i++)
 	{
@@ -775,20 +992,31 @@ void Mesh::draw(int mode, int active)
 			((ui->settings.mode == ANIMATA_MODE_MESH_SELECT) ||
 			 (ui->settings.mode == ANIMATA_MODE_MESH_DELETE) ||
 			 (ui->settings.mode == ANIMATA_MODE_CREATE_VERTEX) ||
+			 (ui->settings.mode == ANIMATA_MODE_CREATE_EDGE) ||
 			 (ui->settings.mode == ANIMATA_MODE_ATTACH_VERTICES) ||
 			 (ui->settings.mode == ANIMATA_MODE_CREATE_TRIANGLE)))
 		{
 			// vertices are preferred to faces if they overlap
 			pVertex = (*vertices)[selected->name];
+			pEdge = NULL;
 			pFace = NULL;
 			break;
+		}
+		else
+		if (selected->type == Selection::SELECT_EDGE &&
+			((ui->settings.mode == ANIMATA_MODE_MESH_SELECT) ||
+			 (ui->settings.mode == ANIMATA_MODE_MESH_DELETE)))
+		{
+			pEdge = (*edges)[selected->name];
+			pFace = NULL;
 		}
 		else
 		if (selected->type == Selection::SELECT_TRIANGLE &&
 			((ui->settings.mode == ANIMATA_MODE_MESH_SELECT) ||
 			 (ui->settings.mode == ANIMATA_MODE_MESH_DELETE)))
 		{
-			pFace = (*faces)[selected->name];
+			if (!pEdge)
+				pFace = (*faces)[selected->name];
 		}
 
 		selected++;
@@ -838,6 +1066,27 @@ void Mesh::draw(int mode, int active)
 				Primitives::drawFace(face);
 			else
 				Primitives::drawFace(face, face == pFace, active);
+		}
+		glPopName();
+	}
+
+	if ((mode & RENDER_WIREFRAME) &&
+		((!(mode & RENDER_OUTPUT) && ui->settings.display_elements & DISPLAY_EDITOR_TRIANGLE) ||
+		((mode & RENDER_OUTPUT) && ui->settings.display_elements & DISPLAY_OUTPUT_TRIANGLE)))
+	{
+		glLoadName(Selection::SELECT_EDGE);
+		glPushName(0);
+
+		for (unsigned int i = 0; i < edges->size(); i++)
+		{
+			MeshEdge *edge = (*edges)[i];
+
+			glLoadName(i);
+
+			if(mode & RENDER_OUTPUT)
+				Primitives::drawMeshEdge(edge);
+			else
+				Primitives::drawMeshEdge(edge, edge == pEdge, active);
 		}
 		glPopName();
 	}

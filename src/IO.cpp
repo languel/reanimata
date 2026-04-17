@@ -161,6 +161,24 @@ void IO::saveSkeleton(TiXmlElement *parent, Skeleton *s, Mesh *m)
 }
 
 /**
+ * Creates XML objects for all the edges in a mesh.
+ **/
+void IO::saveEdges(TiXmlElement *parent, vector<MeshEdge *> *edges, vector<Vertex *> *vertices)
+{
+	vector<MeshEdge *>::iterator i = edges->begin();
+	for (; i < edges->end(); i++)
+	{
+		MeshEdge *e = *i;
+		TiXmlElement *edge = new TiXmlElement("edge");
+		edge->SetAttribute("v0",
+			index(vertices->begin(), vertices->end(), e->v[0]));
+		edge->SetAttribute("v1",
+			index(vertices->begin(), vertices->end(), e->v[1]));
+		parent->LinkEndChild(edge);
+	}
+}
+
+/**
  * Creates XML objects for all the faces in a mesh.
  **/
 void IO::saveFaces(TiXmlElement *parent, vector<Face *> *faces, vector<Vertex *> *vertices)
@@ -187,9 +205,10 @@ void IO::saveFaces(TiXmlElement *parent, vector<Face *> *faces, vector<Vertex *>
 void IO::saveMesh(TiXmlElement *parent, Mesh *m)
 {
 	vector<Vertex *> *vertices = m->getVertices();
+	vector<MeshEdge *> *edges = m->getEdges();
 	vector<Face *> *faces = m->getFaces();
 
-	if (vertices->empty() && faces->empty())
+	if (vertices->empty() && edges->empty() && faces->empty())
 		return;
 
 	TiXmlElement *meshXML = new TiXmlElement("mesh");
@@ -214,6 +233,14 @@ void IO::saveMesh(TiXmlElement *parent, Mesh *m)
 
 			vertXML->LinkEndChild(vertex);
 		}
+	}
+
+	if (!edges->empty())
+	{
+		TiXmlElement *edgesXML = new TiXmlElement("edges");
+		meshXML->LinkEndChild(edgesXML);
+
+		saveEdges(edgesXML, edges, vertices);
 	}
 
 	if (!faces->empty())
@@ -590,6 +617,27 @@ void IO::loadMesh(TiXmlNode *parent, Mesh *mesh)
 	// skip the loading of faces if there was an error during vertex loading
 	if (vertexCount != loadedVertexCount)
 		return;
+
+	// load faces
+	TiXmlNode *edgesNode = parent->FirstChild("edges");
+	if (edgesNode != NULL)
+	{
+		TiXmlNode *edgeNode = NULL;
+		while ((edgeNode = edgesNode->IterateChildren(edgeNode)))
+		{
+			TiXmlElement *e = edgeNode->ToElement();
+
+			int v0, v1;
+			QUERY_CRITICAL_ATTR(e, "v0", v0);
+			QUERY_CRITICAL_ATTR(e, "v1", v1);
+
+			vector<Vertex*> *vertices = mesh->getVertices();
+			int vertexCount = vertices->size();
+			if ((v0 >= vertexCount) || (v1 >= vertexCount))
+				continue;
+			mesh->addEdge((*vertices)[v0], (*vertices)[v1]);
+		}
+	}
 
 	// load faces
 	TiXmlNode *facesNode = parent->FirstChild("faces");

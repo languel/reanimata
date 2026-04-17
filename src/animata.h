@@ -68,6 +68,7 @@ enum ANIMATA_MODES
 	ANIMATA_MODE_NONE = 0,
 	/* mesh */
 	ANIMATA_MODE_CREATE_VERTEX,
+	ANIMATA_MODE_CREATE_EDGE,
 	ANIMATA_MODE_CREATE_TRIANGLE,
 	ANIMATA_MODE_TEXTURIZE,
 	ANIMATA_MODE_MESH_SELECT,
@@ -155,6 +156,7 @@ class AnimataWindow : public Fl_Gl_Window
 		Vertex			*pointedVertex;
 		Vertex			*pointedPrevVertex;
 		Vertex			*pointedPrevPrevVertex;
+		MeshEdge		*pointedEdge;
 
 		Face			*pointedFace;
 
@@ -288,6 +290,7 @@ class AnimataWindow : public Fl_Gl_Window
 		void cancelCurrentAction(void);
 		void toggleSimulation(void);
 		void toggleOutputFullscreen(void);
+		void deleteSelectedElements(void);
 
 		/// Initializes opengl parameters.
 		static void setupOpenGL();

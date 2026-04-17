@@ -26,6 +26,7 @@
 #include "Primitives.h"
 #include "Bone.h"
 #include "Joint.h"
+#include "Mesh.h"
 
 using namespace Animata;
 
@@ -242,6 +243,39 @@ void Primitives::drawVertexAttached(Vertex *v)
 	drawRect(x, y, vertexSize + border*2);
 }
 
+void Primitives::drawMeshEdge(MeshEdge *edge, int mouseOver, int active)
+{
+	float x1 = edge->v[0]->view.x;
+	float y1 = edge->v[0]->view.y;
+	float x2 = edge->v[1]->view.x;
+	float y2 = edge->v[1]->view.y;
+	int alpha = active ? 0 : dAlpha;
+
+	stroke(true);
+	fill(false);
+	strokeWeight(5);
+	if (mouseOver)
+	{
+		strokeColor(0, 255, 0, 160 - alpha);
+	}
+	else
+	{
+		strokeColor(0, 0, 0, 120 - alpha);
+	}
+	drawLine(x1, y1, x2, y2);
+
+	strokeWeight(2);
+	if (mouseOver || edge->selected)
+	{
+		strokeColor(255, 255, 0, 220 - alpha);
+	}
+	else
+	{
+		strokeColor(255, 255, 255, 180 - alpha);
+	}
+	drawLine(x1, y1, x2, y2);
+}
+
 
 ///////////////////////////////    FACE     //////////////////////////////////
 
@@ -271,6 +305,11 @@ void Primitives::drawFace(Face *face, int mouseOver /* = 0 */, int active)
 	{
 		strokeColor(255, 255, 0, 200 - alpha);
 		fillColor(255, 255, 0, 50);
+	}
+	else if (face->selected)
+	{
+		strokeColor(255, 255, 0, 200 - alpha);
+		fillColor(255, 255, 0, 42);
 	}
 	else
 	{
@@ -431,4 +470,3 @@ void Primitives::drawCircle(float x, float y, float r)
 
 
 //////////////////////////////////////////////////////////////////////////////
-

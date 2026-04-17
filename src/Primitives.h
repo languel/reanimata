@@ -48,6 +48,8 @@
 namespace Animata
 {
 
+class MeshEdge;
+
 class Primitives
 {
 	public:
@@ -59,6 +61,7 @@ class Primitives
 		static void drawVertex(Vertex *v, int mouseOver, int active);
 		static void drawVertexAttached(Vertex *v);
 
+		static void drawMeshEdge(MeshEdge *edge, int mouseOver = 0, int active = 1);
 		static void drawFace(Face *face, int mouseOver = 0, int active = 1);
 		static void drawFaceWhileConnecting(float x1, float y1, float x2, float y2);
 
@@ -100,4 +103,3 @@ class Primitives
 } /* namespace Animata */
 
 #endif
-

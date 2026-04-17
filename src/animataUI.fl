@@ -217,6 +217,12 @@ settings.mode = (ANIMATA_MODES)(unsigned)v;}
             tooltip {(V)} xywh {15 535 90 20} type Radio box BORDER_BOX down_box BORDER_BOX shortcut 0x76 value 1 color 30 selection_color 3 labelsize 10 labelcolor 7 when 1
           }
           Fl_Button {} {
+            label {Create Edge}
+            user_data ANIMATA_MODE_CREATE_EDGE user_data_type long
+            callback cb_Create
+            tooltip {(E)} xywh {110 535 90 20} type Radio box BORDER_BOX down_box BORDER_BOX shortcut 0x65 color 30 selection_color 3 labelsize 10 labelcolor 7 when 1
+          }
+          Fl_Button {} {
             label {Create Triangle}
             user_data ANIMATA_MODE_CREATE_TRIANGLE user_data_type long
             callback cb_Create

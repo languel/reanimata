@@ -820,6 +820,19 @@ AnimataUI::AnimataUI() {
           o->callback((Fl_Callback*)cb_Create, (void*)(ANIMATA_MODE_CREATE_VERTEX));
           o->when(FL_WHEN_CHANGED);
         } // Fl_Button* o
+        { Fl_Button* o = new Fl_Button(110, 535, 90, 20, "Create Edge");
+          o->tooltip("(E)");
+          o->type(102);
+          o->box(FL_BORDER_BOX);
+          o->down_box(FL_BORDER_BOX);
+          o->shortcut(0x65);
+          o->color((Fl_Color)30);
+          o->selection_color((Fl_Color)3);
+          o->labelsize(10);
+          o->labelcolor(FL_BACKGROUND2_COLOR);
+          o->callback((Fl_Callback*)cb_Create, (void*)(ANIMATA_MODE_CREATE_EDGE));
+          o->when(FL_WHEN_CHANGED);
+        } // Fl_Button* o
         { Fl_Button* o = new Fl_Button(15, 554, 90, 20, "Create Triangle");
           o->tooltip("(T)");
           o->type(102);

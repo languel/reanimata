@@ -60,6 +60,8 @@ class IO
 		void saveLayers(TiXmlElement *parent, vector<Layer *> *layers, bool absoluteTexturePaths);
 		void saveTexture(TiXmlElement *parent, Texture *t, bool absoluteTexturePaths);
 		void saveMesh(TiXmlElement *parent, Mesh *m);
+		void saveEdges(TiXmlElement *parent, vector<MeshEdge *> *edges,
+				vector<Vertex *> *vertices);
 		void saveFaces(TiXmlElement *parent, vector<Face *> *faces,
 				vector<Vertex *> *vertices);
 		void saveSkeleton(TiXmlElement *parent, Skeleton *s, Mesh *m);

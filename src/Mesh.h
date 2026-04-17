@@ -37,17 +37,36 @@ using namespace std;
 namespace Animata
 {
 
+/// Building element of Mesh. Consists of two vertices.
+class MeshEdge
+{
+	public:
+		Vertex *v[2];
+		bool selected;
+
+		MeshEdge(Vertex *v0 = NULL, Vertex *v1 = NULL)
+		{
+			v[0] = v0;
+			v[1] = v1;
+			selected = false;
+		}
+
+		void move(float dx, float dy);
+};
+
 /// Represents an image which can be manipulated by a Skeleton.
 class Mesh : public Drawable
 {
 	private:
 
 		vector<Vertex*>	*vertices;					///< vertices building up the mesh
+		vector<MeshEdge*>	*edges;					///< edges connecting vertices
 		vector<Face*>		*faces;						///< faces formed from vertices, representing the texture
 
 		Texture					*attachedTexture;			///< texture attached to the mesh
 
 		Vertex					*pVertex;					///< vertex below the mouse cursor
+		MeshEdge				*pEdge;						///< edge below the mouse cursor
 		Face					*pFace;						///< face below the mouse cursor
 
 		float					textureAlpha;				///< texture alpha for drawing
@@ -68,9 +87,15 @@ class Mesh : public Drawable
 		Vertex *addVertex(float x, float y);
 
 		void deleteSelectedVertex(void);
+		void deleteSelectedVertices(void);
+		void deleteSelectedEdges(void);
+		void deleteSelectedFaces(void);
+		void deleteSelectedItems(void);
+		void deleteEdge(MeshEdge *e);
 		void deleteSelectedFace(Face *f);
 
 		int moveSelectedVertices(float dx, float dy);
+		int moveSelectedEdges(float dx, float dy);
 		void clearSelection(void);
 		vector<Vertex *> *getSelectedVertices();
 
@@ -81,6 +106,11 @@ class Mesh : public Drawable
 		 * \retval Vertex* The vertex below the mouse cursor.
 		 */
 		inline Vertex *getPointedVertex(void) { return pVertex; }
+		/**
+		 * Returns the edge below the mouse cursor.
+		 * \retval MeshEdge* The edge below the mouse cursor.
+		 */
+		inline MeshEdge *getPointedEdge(void) { return pEdge; }
 		/**
 		 * Returns the face below the mouse cursor.
 		 * \retval Face* The face below the mouse cursor.
@@ -97,9 +127,15 @@ class Mesh : public Drawable
 		 * \retval std::vector<Face *> Faces of the mesh.
 		 */
 		inline vector<Face *> *getFaces(void) { return faces; }
+		/**
+		 * Returns the edges of the mesh.
+		 * \retval std::vector<MeshEdge *> Edges of the mesh.
+		 */
+		inline vector<MeshEdge *> *getEdges(void) { return edges; }
 
 		vector<Vertex *>::iterator getSelectedVertex(Vertex **ppv = NULL);
 
+		MeshEdge *addEdge(Vertex *v0, Vertex *v1);
 		void addFace(Vertex *v0, Vertex *v1, Vertex *v2);
 		void clearFaces(void);
 

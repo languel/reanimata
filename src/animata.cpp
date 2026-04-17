@@ -201,6 +201,7 @@ void AnimataWindow::clearSceneData(void)
 	}
 
 	pointedVertex = pointedPrevVertex = pointedPrevPrevVertex = NULL;
+	pointedEdge = NULL;
 	pointedFace = NULL;
 	pointedJoint = pointedPrevJoint = NULL;
 	pointedBone = NULL;
@@ -281,6 +282,7 @@ void AnimataWindow::cancelCurrentAction(void)
 		pointedPrevJoint->dragged = false;
 
 	pointedVertex = pointedPrevVertex = pointedPrevPrevVertex = NULL;
+	pointedEdge = NULL;
 	pointedFace = NULL;
 	pointedJoint = pointedPrevJoint = NULL;
 	pointedBone = NULL;
@@ -316,6 +318,63 @@ void AnimataWindow::toggleOutputFullscreen(void)
 		return;
 
 	ui->playback->setFullscreenEnabled(!ui->playback->isFullscreenEnabled());
+}
+
+void AnimataWindow::deleteSelectedElements(void)
+{
+	beginHistoryGesture();
+
+	vector<Vertex *> *selectedVertices = cMesh->getSelectedVertices();
+	for (unsigned i = 0; i < selectedVertices->size(); i++)
+		cSkeleton->disattachSelectedVertex((*selectedVertices)[i]);
+	delete selectedVertices;
+
+	cMesh->deleteSelectedItems();
+
+	vector<Bone *> *bones = cSkeleton->getBones();
+	for (int i = (int)bones->size() - 1; i >= 0; i--)
+	{
+		Bone *bone = (*bones)[i];
+		if (!bone->selected)
+			continue;
+
+		deleteFromAllBones(bone);
+		delete bone;
+		bones->erase(bones->begin() + i);
+	}
+
+	vector<Joint *> *joints = cSkeleton->getJoints();
+	for (int i = (int)joints->size() - 1; i >= 0; i--)
+	{
+		Joint *joint = (*joints)[i];
+		if (!joint->selected)
+			continue;
+
+		for (int j = (int)bones->size() - 1; j >= 0; j--)
+		{
+			Bone *bone = (*bones)[j];
+			if (bone->j0 == joint || bone->j1 == joint)
+			{
+				deleteFromAllBones(bone);
+				delete bone;
+				bones->erase(bones->begin() + j);
+			}
+		}
+
+		deleteFromAllJoints(joint);
+		delete joint;
+		joints->erase(joints->begin() + i);
+	}
+
+	selector->clearSelection();
+	pointedVertex = pointedPrevVertex = pointedPrevPrevVertex = NULL;
+	pointedEdge = NULL;
+	pointedFace = NULL;
+	pointedJoint = pointedPrevJoint = NULL;
+	pointedBone = NULL;
+
+	endHistoryGesture();
+	redraw();
 }
 
 void AnimataWindow::copyJointState(Joint *dst, Joint *src)
@@ -798,6 +857,14 @@ void AnimataWindow::draw()
 
 	switch (ui->settings.mode)
 	{
+		// show hint line for edge creation
+		case ANIMATA_MODE_CREATE_EDGE:
+			if (pointedVertex)
+			{
+				Primitives::drawFaceWhileConnecting(pointedVertex->view.x, pointedVertex->view.y,
+										mouseX, h() - mouseY);
+			}
+			break;
 		// show hint line for triangle creation
 		case ANIMATA_MODE_CREATE_TRIANGLE:
 			if (pointedVertex)
@@ -830,7 +897,7 @@ void AnimataWindow::draw()
 		bool applySelection = !selectionDragToggle;
 
 		// for vertex
-		if (!pointedVertex && !pointedFace &&
+		if (!pointedVertex && !pointedEdge && !pointedFace &&
 				(ui->settings.mode == ANIMATA_MODE_MESH_SELECT
 					|| ui->settings.mode == ANIMATA_MODE_ATTACH_VERTICES))
 		{
@@ -911,9 +978,37 @@ void AnimataWindow::selectVertices(void)
 		}
 	}
 	else
+	if (pointedEdge)
+	{
+		if (Fl::event_state(FL_SHIFT | FL_CTRL))
+		{
+			pointedEdge->selected = !pointedEdge->selected;
+		}
+		else if (!(pointedEdge->selected))
+		{
+			if (!Fl::event_state(FL_SHIFT | FL_CTRL))
+				cMesh->clearSelection();
+			pointedEdge->selected = true;
+		}
+	}
+	else
+	if (pointedFace)
+	{
+		if (Fl::event_state(FL_SHIFT | FL_CTRL))
+		{
+			pointedFace->selected = !pointedFace->selected;
+		}
+		else if (!(pointedFace->selected))
+		{
+			if (!Fl::event_state(FL_SHIFT | FL_CTRL))
+				cMesh->clearSelection();
+			pointedFace->selected = true;
+		}
+	}
+	else
 	// clear selection if there is nothing below the cursor or SHIFT
 	// or CTRL are not pressed
-	if (!pointedFace & (!Fl::event_state(FL_SHIFT | FL_CTRL)))
+	if (!Fl::event_state(FL_SHIFT | FL_CTRL))
 	{
 		cMesh->clearSelection();
 	}
@@ -1157,6 +1252,7 @@ bool AnimataWindow::shouldTrackMouseGesture(void) const
 	switch (ui->settings.mode)
 	{
 		case ANIMATA_MODE_CREATE_VERTEX:
+		case ANIMATA_MODE_CREATE_EDGE:
 		case ANIMATA_MODE_CREATE_TRIANGLE:
 		case ANIMATA_MODE_TEXTURIZE:
 		case ANIMATA_MODE_MESH_SELECT:
@@ -1191,6 +1287,7 @@ Layer *AnimataWindow::buildSelectionClipboardLayer(void)
 	switch (ui->settings.mode)
 	{
 		case ANIMATA_MODE_CREATE_VERTEX:
+		case ANIMATA_MODE_CREATE_EDGE:
 		case ANIMATA_MODE_CREATE_TRIANGLE:
 		case ANIMATA_MODE_TEXTURIZE:
 		case ANIMATA_MODE_MESH_SELECT:
@@ -1246,6 +1343,20 @@ Layer *AnimataWindow::buildSelectionClipboardLayer(void)
 			{
 				fragmentMesh->addFace(vertexMap[face->v[0]],
 					vertexMap[face->v[1]], vertexMap[face->v[2]]);
+			}
+		}
+
+		vector<MeshEdge *> *edges = cMesh->getEdges();
+		for (unsigned i = 0; i < edges->size(); i++)
+		{
+			MeshEdge *edge = (*edges)[i];
+			if (vertexMap.count(edge->v[0]) &&
+				vertexMap.count(edge->v[1]))
+			{
+				MeshEdge *newEdge = fragmentMesh->addEdge(vertexMap[edge->v[0]],
+					vertexMap[edge->v[1]]);
+				if (newEdge)
+					newEdge->selected = edge->selected;
 			}
 		}
 	}
@@ -1401,6 +1512,20 @@ bool AnimataWindow::pasteClipboardFragment(void)
 		{
 			cMesh->addFace(vertexMap[face->v[0]], vertexMap[face->v[1]],
 				vertexMap[face->v[2]]);
+		}
+	}
+
+	vector<MeshEdge *> *fragmentEdges = fragmentMesh->getEdges();
+	for (unsigned i = 0; i < fragmentEdges->size(); i++)
+	{
+		MeshEdge *edge = (*fragmentEdges)[i];
+		if (vertexMap.count(edge->v[0]) &&
+			vertexMap.count(edge->v[1]))
+		{
+			MeshEdge *newEdge = cMesh->addEdge(vertexMap[edge->v[0]],
+				vertexMap[edge->v[1]]);
+			if (newEdge)
+				newEdge->selected = true;
 		}
 	}
 
@@ -1675,6 +1800,7 @@ void AnimataWindow::handleLeftMousePress(void)
 	pointedPrevVertex = pointedVertex;
 	pointedVertex = cMesh->getPointedVertex();
 
+	pointedEdge = cMesh->getPointedEdge();
 	pointedFace = cMesh->getPointedFace();
 
 	pointedPrevJoint = pointedJoint;
@@ -1714,10 +1840,29 @@ void AnimataWindow::handleLeftMousePress(void)
 				pointedVertex = NULL;
 			}
 			else
+			if (pointedEdge)
+			{
+				cMesh->deleteEdge(pointedEdge);
+				pointedEdge = NULL;
+			}
+			else
 			if (pointedFace)
 			{
 				cMesh->deleteSelectedFace(pointedFace);
 				pointedFace = NULL;
+			}
+			break;
+
+		case ANIMATA_MODE_CREATE_EDGE:
+			if (pointedPrevVertex && pointedVertex)
+			{
+				MeshEdge *edge = cMesh->addEdge(pointedPrevVertex, pointedVertex);
+				if (edge)
+				{
+					cMesh->clearSelection();
+					edge->selected = true;
+					pointedPrevVertex = NULL;
+				}
 			}
 			break;
 
@@ -1859,7 +2004,7 @@ void AnimataWindow::handleLeftMouseRelease()
 	{
 		make_current();
 
-		if (!pointedVertex && !pointedFace &&
+		if (!pointedVertex && !pointedEdge && !pointedFace &&
 				(ui->settings.mode == ANIMATA_MODE_MESH_SELECT
 					|| ui->settings.mode == ANIMATA_MODE_ATTACH_VERTICES))
 		{
@@ -1874,9 +2019,11 @@ void AnimataWindow::handleLeftMouseRelease()
 		}
 	}
 
-	if ((ui->settings.mode == ANIMATA_MODE_MESH_SELECT) && pointedVertex)
+	if ((ui->settings.mode == ANIMATA_MODE_MESH_SELECT) && (pointedVertex || pointedEdge || pointedFace))
 	{
 		pointedVertex = NULL;
+		pointedEdge = NULL;
+		pointedFace = NULL;
 	}
 
 	selectedTexture = NULL;
@@ -1885,6 +2032,8 @@ void AnimataWindow::handleLeftMouseRelease()
 	{
 		case ANIMATA_MODE_CREATE_VERTEX:
 			break;
+		case ANIMATA_MODE_CREATE_EDGE:
+			break;
 		case ANIMATA_MODE_CREATE_TRIANGLE:
 			break;
 		case ANIMATA_MODE_TEXTURIZE:
@@ -1892,6 +2041,7 @@ void AnimataWindow::handleLeftMouseRelease()
 				cMesh->attachTexture(t);
 			break;
 		case ANIMATA_MODE_MESH_SELECT:
+			pointedEdge = NULL;
 			pointedFace = NULL;
 			break;
 		case ANIMATA_MODE_MESH_DELETE:
@@ -2013,6 +2163,10 @@ void AnimataWindow::handleMouseDrag(void)
 			if (pointedVertex && pointedVertex->selected)
 			{
 				cMesh->moveSelectedVertices(worldDist.x, worldDist.y);
+			}
+			else if (pointedEdge && pointedEdge->selected)
+			{
+				cMesh->moveSelectedEdges(worldDist.x, worldDist.y);
 			}
 			else if (pointedFace)
 			{
@@ -2147,6 +2301,11 @@ int AnimataWindow::handle(int event)
 				if(key == FL_Escape)
 				{
 					cancelCurrentAction();
+					return 1;
+				}
+				if(key == FL_Delete || key == FL_BackSpace)
+				{
+					deleteSelectedElements();
 					return 1;
 				}
 				if((Fl::event_state(FL_ALT) && (key == 'p' || key == 'P')) ||

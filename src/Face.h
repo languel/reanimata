@@ -39,12 +39,13 @@ class Face
 {
 	public:
 		Vertex	*v[3];	///< the vertices that build up the Face
+		bool selected;
 
 		/**
 		 * Default constructor.
 		 * Does nothing.
 		 */
-		Face() {}
+		Face() { selected = false; }
 
 		/**
 		 * Constructor that attaches the given vertices to the Face.
@@ -53,7 +54,7 @@ class Face
 		 * \param v3 The third Vertex.
 		 */
 		Face(Vertex	*v1 = NULL, Vertex *v2 = NULL, Vertex *v3 = NULL)
-			{ v[0] = v1; v[1] = v2; v[2] = v3; }
+			{ v[0] = v1; v[1] = v2; v[2] = v3; selected = false; }
 
 		/**
 		 * Moves the Face by the given distance.
@@ -88,4 +89,3 @@ class Face
 } /* namespace Animata */
 
 #endif
-
