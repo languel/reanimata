@@ -27,6 +27,8 @@ typedef Fl_Menu_Bar AnimataMenuBar;
 #include "ImageBox.h"
 #include <FL/Fl_Scroll.H>
 #include <FL/Fl_Pack.H>
+#include <string>
+#include <vector>
 extern void cb_Create(Fl_Button*, long);
 #include <vector>
 #include <FL/Fl_Value_Slider.H>
@@ -44,6 +46,16 @@ extern void cb_Vertex(Fl_Check_Button*, long);
 #include "Layer.h"
 #include "FLU/Flu_Tree_Browser.h"
 using namespace Animata;
+
+class AnimataUI;
+
+class ImageDropPanel : public Fl_Group {
+  AnimataUI *owner_;
+public:
+  ImageDropPanel(int X, int Y, int W, int H, const char *L = 0);
+  void owner(AnimataUI *owner);
+  int handle(int event);
+};
 
 class GravityDial : public Fl_Dial {
 public:
@@ -94,7 +106,7 @@ private:
   void cb_tabs_i(Fl_Tabs*, void*);
   static void cb_tabs(Fl_Tabs*, void*);
 public:
-  Fl_Group *imagePanel;
+  ImageDropPanel *imagePanel;
   Fl_Group *imageButtons;
 private:
   void cb_Add_i(Fl_Button*, void*);
@@ -106,6 +118,10 @@ private:
 public:
   Fl_Scroll *imageScrollArea;
   Fl_Pack *imagePack;
+  bool importImagePath(const char *filename, bool attach = true);
+  bool importImageText(const char *text, bool attach = true);
+  bool pasteImagesFromClipboard();
+  bool isImagePanelActive() const;
 private:
   void cb_Create_i(Fl_Button*, long);
   static void cb_Create(Fl_Button*, long);

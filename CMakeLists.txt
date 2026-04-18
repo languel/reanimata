@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.20)
 
 project(Reanimata VERSION 0.004 LANGUAGES CXX)
 
+if(APPLE)
+  enable_language(OBJCXX)
+endif()
+
 set(ANIMATA_ENABLE_SYPHON_DEFAULT OFF)
 if(APPLE AND EXISTS "${CMAKE_SOURCE_DIR}/third_party/Syphon-Framework/SyphonOpenGLServer.h")
   set(ANIMATA_ENABLE_SYPHON_DEFAULT ON)
@@ -64,6 +68,12 @@ set(ANIMATA_SOURCES
   src/libs/oscpack/ip/posix/UdpSocket.cpp
 )
 
+if(APPLE)
+  list(APPEND ANIMATA_SOURCES src/ImageClipboardMac.mm)
+else()
+  list(APPEND ANIMATA_SOURCES src/ImageClipboard.cpp)
+endif()
+
 set(ANIMATA_HEADERS
   src/Face.h
   src/Selection.h
@@ -88,6 +98,7 @@ set(ANIMATA_HEADERS
   src/Bone.h
   src/Drawable.h
   src/ImageBox.h
+  src/ImageClipboard.h
   src/Vertex.h
   src/animata.h
   src/Playback.h
@@ -229,6 +240,13 @@ target_compile_options(
 )
 
 target_link_libraries(animata PRIVATE ${FLTK_LIBRARIES})
+
+if(APPLE)
+  find_library(COCOA_FRAMEWORK Cocoa REQUIRED)
+  target_link_libraries(animata PRIVATE ${COCOA_FRAMEWORK})
+  set_source_files_properties(src/ImageClipboardMac.mm PROPERTIES
+    COMPILE_FLAGS "-fobjc-arc")
+endif()
 
 if(APPLE AND ANIMATA_ENABLE_SYPHON)
   find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)

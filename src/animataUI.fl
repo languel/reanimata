@@ -149,6 +149,7 @@ editorBox->take_focus();} open
         Fl_Group imagePanel {
           label {&1 Image}
           tooltip {Add, move and scale image textures in this tab.} xywh {0 520 2048 140} color 30 selection_color 30 labelsize 11 labelcolor 7 hide
+          class ImageDropPanel
           code0 {o->resizable(imageScrollArea);}
         } {
           Fl_Group imageButtons {
