@@ -112,6 +112,8 @@ AnimataWindow::AnimataWindow(int x, int y, int w, int h, const char* l) :
 	outputWidth = 1920;
 	outputHeight = 1080;
 	transparentBackground = 0;
+	for (int i = 0; i < CAMERA_PRESET_COUNT; i++)
+		cameraPresets[i] = CameraDocumentState();
 	clipboardType = CLIPBOARD_NONE;
 	historyTransactionActive = false;
 	historyTransactionDepth = 0;
@@ -241,6 +243,58 @@ void AnimataWindow::syncOutputUI(void)
 		ui->output_transparent_background->value(transparentBackground);
 }
 
+CameraDocumentState AnimataWindow::captureCameraState(void) const
+{
+	CameraDocumentState state;
+	Vector3D *target = camera->getTarget();
+	state.saved = 1;
+	state.targetX = target->x;
+	state.targetY = target->y;
+	state.targetZ = target->z;
+	state.distance = camera->getDistance();
+	state.fov = camera->getFOV();
+	return state;
+}
+
+void AnimataWindow::applyCameraState(const CameraDocumentState &state)
+{
+	if (!state.saved)
+		return;
+
+	float distance = state.distance;
+	float fov = state.fov;
+	if (distance < 1.f)
+		distance = 1.f;
+	if (fov < 1.f)
+		fov = 1.f;
+	if (fov > 179.f)
+		fov = 179.f;
+
+	Vector3D target(state.targetX, state.targetY, state.targetZ);
+	camera->setTarget(&target);
+	camera->setDistance(distance);
+	camera->setFOV(fov);
+	syncPlaybackCamera();
+}
+
+void AnimataWindow::syncPlaybackCamera(void)
+{
+	if (!ui || !ui->playback)
+		return;
+
+	ui->playback->getCamera()->setTarget(camera->getTarget());
+	ui->playback->getCamera()->setDistance(camera->getDistance());
+	ui->playback->getCamera()->setFOV(camera->getFOV());
+}
+
+void AnimataWindow::syncCameraUI(void)
+{
+	if (!ui)
+		return;
+
+	ui->syncCameraControls();
+}
+
 void AnimataWindow::refreshSceneUI(void)
 {
 	if (!rootLayer || !ui)
@@ -250,6 +304,7 @@ void AnimataWindow::refreshSceneUI(void)
 	ui->selectLayerNode(cLayer ? cLayer : rootLayer);
 	setLayerUIPrefs(cLayer ? cLayer : rootLayer);
 	syncOutputUI();
+	syncCameraUI();
 }
 
 void AnimataWindow::centerCameraOnOutput(void)
@@ -257,8 +312,187 @@ void AnimataWindow::centerCameraOnOutput(void)
 	Vector3D target(outputWidth * 0.5f, outputHeight * 0.5f,
 		camera->getTarget()->z);
 	camera->setTarget(&target);
+	syncPlaybackCamera();
+	syncCameraUI();
+	redraw();
+}
+
+void AnimataWindow::resetCamera(void)
+{
+	Vector3D target(outputWidth * 0.5f, outputHeight * 0.5f, 0.f);
+	camera->setTarget(&target);
+	camera->setDistance(150.f);
+	camera->setAspect(outputWidth, outputHeight);
+	syncPlaybackCamera();
+	syncCameraUI();
+	redraw();
 	if (ui && ui->playback)
-		ui->playback->getCamera()->setTarget(&target);
+		ui->playback->redraw();
+}
+
+void AnimataWindow::setCameraFromUI(float targetX, float targetY, float targetZ,
+	float distance, float fov)
+{
+	if (distance < 1.f)
+		distance = 1.f;
+	if (fov < 1.f)
+		fov = 1.f;
+	if (fov > 179.f)
+		fov = 179.f;
+
+	Vector3D target(targetX, targetY, targetZ);
+	camera->setTarget(&target);
+	camera->setDistance(distance);
+	camera->setFOV(fov);
+	syncPlaybackCamera();
+	redraw();
+	if (ui && ui->playback)
+		ui->playback->redraw();
+}
+
+void AnimataWindow::captureCameraPreset(int slot)
+{
+	if (slot < 0 || slot >= CAMERA_PRESET_COUNT)
+		return;
+
+	beginHistoryGesture();
+	cameraPresets[slot] = captureCameraState();
+	endHistoryGesture();
+	syncCameraUI();
+}
+
+void AnimataWindow::recallCameraPreset(int slot)
+{
+	if (slot < 0 || slot >= CAMERA_PRESET_COUNT || !cameraPresets[slot].saved)
+		return;
+
+	applyCameraState(cameraPresets[slot]);
+	syncCameraUI();
+	redraw();
+	if (ui && ui->playback)
+		ui->playback->redraw();
+}
+
+bool AnimataWindow::isCameraPresetSet(int slot) const
+{
+	return slot >= 0 && slot < CAMERA_PRESET_COUNT && cameraPresets[slot].saved;
+}
+
+void AnimataWindow::expandBounds(WorldBounds &bounds, float x, float y)
+{
+	if (!bounds.valid)
+	{
+		bounds.minX = bounds.maxX = x;
+		bounds.minY = bounds.maxY = y;
+		bounds.valid = true;
+		return;
+	}
+
+	bounds.minX = std::min(bounds.minX, x);
+	bounds.minY = std::min(bounds.minY, y);
+	bounds.maxX = std::max(bounds.maxX, x);
+	bounds.maxY = std::max(bounds.maxY, y);
+}
+
+void AnimataWindow::expandLayerBounds(WorldBounds &bounds, Layer *layer)
+{
+	if (!layer)
+		return;
+
+	Matrix *matrix = layer->getTransformationMatrix();
+	Mesh *mesh = layer->getMesh();
+	vector<Vertex *> *vertices = mesh->getVertices();
+	for (vector<Vertex *>::iterator v = vertices->begin(); v < vertices->end(); v++)
+	{
+		float x = (*v)->coord.x;
+		float y = (*v)->coord.y;
+		expandBounds(bounds,
+			matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+			matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+	}
+
+	Texture *texture = mesh->getAttachedTexture();
+	if (texture)
+	{
+		float sx = texture->getWidth() * texture->getScale();
+		float sy = texture->getHeight() * texture->getScale();
+		float corners[4][2] = {
+			{ texture->x, texture->y },
+			{ texture->x + sx, texture->y },
+			{ texture->x + sx, texture->y + sy },
+			{ texture->x, texture->y + sy }
+		};
+
+		for (int i = 0; i < 4; i++)
+		{
+			float x = corners[i][0];
+			float y = corners[i][1];
+			expandBounds(bounds,
+				matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+				matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+		}
+	}
+}
+
+bool AnimataWindow::getWorldBounds(float &minX, float &minY,
+	float &maxX, float &maxY)
+{
+	WorldBounds bounds;
+	bounds.valid = false;
+
+	lock();
+	if (rootLayer)
+		rootLayer->calcTransformationMatrix();
+	if (allLayers)
+	{
+		vector<Layer *>::iterator l = allLayers->begin();
+		for (; l < allLayers->end(); l++)
+			expandLayerBounds(bounds, *l);
+	}
+	unlock();
+
+	if (!bounds.valid)
+	{
+		minX = 0.f;
+		minY = 0.f;
+		maxX = outputWidth;
+		maxY = outputHeight;
+		return false;
+	}
+
+	minX = bounds.minX;
+	minY = bounds.minY;
+	maxX = bounds.maxX;
+	maxY = bounds.maxY;
+	return true;
+}
+
+void AnimataWindow::getCameraViewportWorldBounds(float &minX, float &minY,
+	float &maxX, float &maxY) const
+{
+	Vector3D *target = camera->getTarget();
+	float distance = camera->getDistance();
+	float fov = camera->getFOV();
+	float aspect = outputHeight > 0 ? (float)outputWidth / (float)outputHeight : 1.f;
+
+	float scenePlaneDistance = distance - target->z;
+	if (scenePlaneDistance < 1.f)
+		scenePlaneDistance = 1.f;
+	if (fov < 1.f)
+		fov = 1.f;
+
+	float heightAtTarget = 2.f * scenePlaneDistance * tanf((float)M_PI * fov / 360.f);
+	float widthAtTarget = heightAtTarget * aspect;
+	if (heightAtTarget <= 0.f || widthAtTarget <= 0.f)
+	{
+		widthAtTarget = outputWidth;
+		heightAtTarget = outputHeight;
+	}
+
+	minX = target->x - widthAtTarget * 0.5f;
+	maxX = target->x + widthAtTarget * 0.5f;
+	minY = target->y - heightAtTarget * 0.5f;
+	maxY = target->y + heightAtTarget * 0.5f;
 }
 
 void AnimataWindow::clearSceneSelection(void)
@@ -552,9 +786,11 @@ void AnimataWindow::loadScene(const char *filename)
 		rootLayer = layer;
 		outputWidth = state.outputWidth;
 		outputHeight = state.outputHeight;
-		transparentBackground = state.transparentBackground;
-		Layer *currentLayer = findLayerByPath(state.currentLayerPath);
-		setCurrentLayer(currentLayer ? currentLayer : rootLayer);
+			transparentBackground = state.transparentBackground;
+			for (int i = 0; i < CAMERA_PRESET_COUNT; i++)
+				cameraPresets[i] = state.cameraPresets[i];
+			Layer *currentLayer = findLayerByPath(state.currentLayerPath);
+			setCurrentLayer(currentLayer ? currentLayer : rootLayer);
 
 		oscListener->setRootLayer(rootLayer);
 
@@ -577,7 +813,10 @@ void AnimataWindow::loadScene(const char *filename)
 	}
 
 	unlock();
-	centerCameraOnOutput();
+	if (state.camera.saved)
+		applyCameraState(state.camera);
+	else
+		centerCameraOnOutput();
 	refreshSceneUI();
 	clearHistory();
 }
@@ -638,7 +877,9 @@ void AnimataWindow::newScene(void)
 	outputWidth = 1920;
 	outputHeight = 1080;
 	transparentBackground = 0;
-	centerCameraOnOutput();
+	for (int i = 0; i < CAMERA_PRESET_COUNT; i++)
+		cameraPresets[i] = CameraDocumentState();
+	resetCamera();
 	refreshSceneUI();
 	clearHistory();
 }
@@ -1052,6 +1293,9 @@ SceneDocumentState AnimataWindow::buildDocumentState(void) const
 	state.outputHeight = outputHeight;
 	state.transparentBackground = transparentBackground;
 	state.currentLayerPath = getCurrentLayerPath();
+	state.camera = captureCameraState();
+	for (int i = 0; i < CAMERA_PRESET_COUNT; i++)
+		state.cameraPresets[i] = cameraPresets[i];
 	return state;
 }
 
@@ -1177,6 +1421,8 @@ bool AnimataWindow::restoreHistorySnapshot(const std::string &snapshot)
 	outputWidth = state.outputWidth;
 	outputHeight = state.outputHeight;
 	transparentBackground = state.transparentBackground ? 1 : 0;
+	for (int i = 0; i < CAMERA_PRESET_COUNT; i++)
+		cameraPresets[i] = state.cameraPresets[i];
 	Layer *currentLayer = findLayerByPath(state.currentLayerPath);
 	setCurrentLayer(currentLayer ? currentLayer : rootLayer);
 	oscListener->setRootLayer(rootLayer);
@@ -1184,6 +1430,10 @@ bool AnimataWindow::restoreHistorySnapshot(const std::string &snapshot)
 	unlock();
 
 	refreshSceneUI();
+	if (state.camera.saved)
+		applyCameraState(state.camera);
+	else
+		centerCameraOnOutput();
 	if (ui)
 	{
 		ui->playback->redraw();
@@ -1672,6 +1922,7 @@ void AnimataWindow::setOutputSize(int width, int height)
 	endHistoryGesture();
 
 	syncOutputUI();
+	syncCameraUI();
 	if (ui)
 	{
 		ui->playback->fitWindowToOutput();
@@ -2154,7 +2405,8 @@ void AnimataWindow::handleMouseDrag(void)
 		Vector3D *target = camera->getTarget();
 		Vector3D cameraTarget(target->x - worldDist.x, target->y - worldDist.y, target->z);
 		camera->setTarget(&cameraTarget);
-		ui->playback->getCamera()->setTarget(&cameraTarget);
+		syncPlaybackCamera();
+		syncCameraUI();
 	}
 	else if (Fl::event_button1())
 	switch (ui->settings.mode)
@@ -2190,35 +2442,44 @@ void AnimataWindow::handleMouseDrag(void)
 			}
 			break;
 
-		case ANIMATA_MODE_TEXTURE_POSITION:
-			/*
-			if (selectedTexture)
-			{
-				selectedTexture->x += viewDist.x;
-				selectedTexture->y += viewDist.y;
-			}
-			break;
-			*/
-			// TEXTURE_POSITION is the same as LAYER_MOVE now
-		case ANIMATA_MODE_LAYER_MOVE:
-			// FIXME: scale shouldn't alter distance when moving layers
-			cLayer->move(worldDist.x * cLayer->getScale(), worldDist.y * cLayer->getScale());
-			break;
+			case ANIMATA_MODE_TEXTURE_POSITION:
+				{
+				Texture *texture = selectedTexture ?
+					selectedTexture : textureManager->getActiveTexture();
+				if (texture)
+				{
+					texture->x += worldDist.x;
+					texture->y += worldDist.y;
+					cMesh->attachTexture(texture);
+				}
+				break;
+				}
 
-		case ANIMATA_MODE_TEXTURE_SCALE:
-			/*
-			if(selectedTexture)
-			{
-				// the scale center has to be transformed into the texture coordinate space
-				selectedTexture->scaleAroundPoint(selectedTexture->getScale() + (float)(viewDist.y) / 100.f,
-													(dragMouseX - selectedTexture->x) / selectedTexture->getScale(),
-													(dragMouseY - selectedTexture->y) / selectedTexture->getScale());
-			}
-			break;
-			*/
-			// TEXTURE_SCALE is the same as LAYER_SCALE now
-		case ANIMATA_MODE_LAYER_SCALE:
-			// the scale center has to be transformed into the layer coordinate space
+			case ANIMATA_MODE_LAYER_MOVE:
+				// FIXME: scale shouldn't alter distance when moving layers
+				cLayer->move(worldDist.x * cLayer->getScale(), worldDist.y * cLayer->getScale());
+				break;
+
+			case ANIMATA_MODE_TEXTURE_SCALE:
+				{
+				Texture *texture = selectedTexture ?
+					selectedTexture : textureManager->getActiveTexture();
+				if(texture)
+				{
+					// the scale center has to be transformed into the texture coordinate space
+					float scale = texture->getScale();
+					if (scale <= 0.f)
+						scale = 1.f;
+					texture->scaleAroundPoint(texture->getScale() + (float)(viewDist.y) / 100.f,
+						(transDragMouse.x - texture->x) / scale,
+						(transDragMouse.y - texture->y) / scale);
+					cMesh->attachTexture(texture);
+				}
+				break;
+				}
+
+			case ANIMATA_MODE_LAYER_SCALE:
+				// the scale center has to be transformed into the layer coordinate space
 			/*
 			cLayer->scaleAroundPoint(cLayer->getScale() + (float)(viewDist.y) / 100.f,
 											(dragMouseX - cLayer->getX()) / cLayer->getScale(),
@@ -2246,7 +2507,8 @@ void AnimataWindow::handleMouseWheel(void)
 
 	target.z += Fl::event_dy();
 	camera->setTarget(&target);
-	ui->playback->getCamera()->setTarget(&target);
+	syncPlaybackCamera();
+	syncCameraUI();
 }
 
 /**

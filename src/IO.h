@@ -42,12 +42,28 @@ using namespace std;
 namespace Animata
 {
 
+static const int CAMERA_PRESET_COUNT = 8;
+
+struct CameraDocumentState
+{
+	int saved;
+	float targetX;
+	float targetY;
+	float targetZ;
+	float distance;
+	float fov;
+
+	CameraDocumentState();
+};
+
 struct SceneDocumentState
 {
 	int outputWidth;
 	int outputHeight;
 	int transparentBackground;
 	std::vector<int> currentLayerPath;
+	CameraDocumentState camera;
+	CameraDocumentState cameraPresets[CAMERA_PRESET_COUNT];
 
 	SceneDocumentState();
 };
@@ -67,13 +83,17 @@ class IO
 		void saveSkeleton(TiXmlElement *parent, Skeleton *s, Mesh *m);
 		void saveBones(TiXmlElement *parent, vector<Bone *> *bones,
 				vector<Joint *> *joints, vector<Vertex *> *vertices);
-		void saveSettings(TiXmlElement *parent, const SceneDocumentState *state);
-		void saveCurrentLayer(TiXmlElement *parent, const SceneDocumentState *state);
-		void buildDocument(TiXmlDocument *doc, Layer *rootLayer,
-			const SceneDocumentState *state, bool absoluteTexturePaths);
-		void loadSettings(TiXmlNode *parent, SceneDocumentState *state);
-		void loadCurrentLayerPath(TiXmlNode *parent, SceneDocumentState *state);
-		Layer *loadDocument(TiXmlDocument *doc, SceneDocumentState *state);
+			void saveSettings(TiXmlElement *parent, const SceneDocumentState *state);
+			void saveCurrentLayer(TiXmlElement *parent, const SceneDocumentState *state);
+			void saveCamera(TiXmlElement *parent, const SceneDocumentState *state);
+			void saveCameraPresets(TiXmlElement *parent, const SceneDocumentState *state);
+			void buildDocument(TiXmlDocument *doc, Layer *rootLayer,
+				const SceneDocumentState *state, bool absoluteTexturePaths);
+			void loadSettings(TiXmlNode *parent, SceneDocumentState *state);
+			void loadCurrentLayerPath(TiXmlNode *parent, SceneDocumentState *state);
+			void loadCamera(TiXmlNode *parent, SceneDocumentState *state);
+			void loadCameraPresets(TiXmlNode *parent, SceneDocumentState *state);
+			Layer *loadDocument(TiXmlDocument *doc, SceneDocumentState *state);
 
 		Layer *loadLayer(TiXmlNode *layerNode, Layer *layerParent = NULL);
 		void loadLayers(TiXmlNode *parent, vector<Layer *> *layers,

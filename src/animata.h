@@ -137,9 +137,18 @@ class AnimataSettings
 /// Main application window class.
 class AnimataWindow : public Fl_Gl_Window
 {
-	private:
-		/** mouse coordinates */
-		int mouseX, mouseY;
+		private:
+			struct WorldBounds
+			{
+				float minX;
+				float minY;
+				float maxX;
+				float maxY;
+				bool valid;
+			};
+
+			/** mouse coordinates */
+			int mouseX, mouseY;
 		/** previous mouse coordinates to measure mouse movement */
 		int prevMouseX, prevMouseY;
 		/** mouse coordinates where the dragging started */
@@ -195,10 +204,11 @@ class AnimataWindow : public Fl_Gl_Window
 		OSCListener		*oscListener; /**< handles osc messages */
 		OSCSender		*oscSender; /**< transmits osc messages */
 
-		Camera			*camera;
-		int				outputWidth;
-		int				outputHeight;
-		int				transparentBackground;
+			Camera			*camera;
+			CameraDocumentState cameraPresets[CAMERA_PRESET_COUNT];
+			int				outputWidth;
+			int				outputHeight;
+			int				transparentBackground;
 
 		enum ClipboardType
 		{
@@ -232,10 +242,14 @@ class AnimataWindow : public Fl_Gl_Window
 		void clearSceneData(void);
 		void ensureSceneCollections(void);
 		void refreshSceneUI(void);
-		void syncOutputUI(void);
-		void centerCameraOnOutput(void);
-		void clearSceneSelection(void);
-		void copyJointState(Joint *dst, Joint *src);
+			void syncOutputUI(void);
+			void clearSceneSelection(void);
+			CameraDocumentState captureCameraState(void) const;
+			void applyCameraState(const CameraDocumentState &state);
+			void syncPlaybackCamera(void);
+			static void expandBounds(WorldBounds &bounds, float x, float y);
+			void expandLayerBounds(WorldBounds &bounds, Layer *layer);
+			void copyJointState(Joint *dst, Joint *src);
 		void copyBoneState(Bone *dst, Bone *src);
 		Layer *buildSelectionClipboardLayer(void);
 		SceneDocumentState buildDocumentState(void) const;
@@ -311,10 +325,21 @@ class AnimataWindow : public Fl_Gl_Window
 
 		void setLayerPrefsFromUI(enum ANIMATA_PREFERENCES prefType, void *value);
 
-		void setLayerUIPrefs(Layer *l);
-		void setOutputSize(int width, int height);
-		void setTransparentBackground(int enabled);
-		void beginSceneChange(void);
+			void setLayerUIPrefs(Layer *l);
+			void setOutputSize(int width, int height);
+			void setTransparentBackground(int enabled);
+			void centerCameraOnOutput(void);
+			void resetCamera(void);
+			void setCameraFromUI(float targetX, float targetY, float targetZ,
+				float distance, float fov);
+			void syncCameraUI(void);
+			void captureCameraPreset(int slot);
+			void recallCameraPreset(int slot);
+			bool isCameraPresetSet(int slot) const;
+			void getCameraViewportWorldBounds(float &minX, float &minY,
+				float &maxX, float &maxY) const;
+			bool getWorldBounds(float &minX, float &minY, float &maxX, float &maxY);
+			void beginSceneChange(void);
 		void endSceneChange(void);
 		void undo(void);
 		void redo(void);

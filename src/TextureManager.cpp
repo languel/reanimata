@@ -39,6 +39,7 @@ TextureManager::TextureManager()
 	textures = new std::vector<Texture*>;
 
 	pTexture = NULL;
+	activeTexture = NULL;
 }
 
 /**

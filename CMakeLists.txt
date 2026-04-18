@@ -41,6 +41,7 @@ set(ANIMATA_SOURCES
   src/Subdiv.cpp
   src/Vector3D.cpp
   src/Camera.cpp
+  src/CameraMinimap.cpp
   src/Matrix.cpp
   src/OSCManager.cpp
   src/Playback.cpp
@@ -83,6 +84,7 @@ set(ANIMATA_HEADERS
   src/QuadEdge.h
   src/Layer.h
   src/Camera.h
+  src/CameraMinimap.h
   src/Bone.h
   src/Drawable.h
   src/ImageBox.h

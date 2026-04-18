@@ -39,6 +39,7 @@ extern void cb_Create(Fl_Button*, long);
 #include <FL/Fl_Light_Button.H>
 #include <FL/Fl_Dial.H>
 #include <FL/fl_draw.H>
+#include "CameraMinimap.h"
 extern void cb_Vertex(Fl_Check_Button*, long);
 #include "Layer.h"
 #include "FLU/Flu_Tree_Browser.h"
@@ -235,6 +236,17 @@ public:
   Fl_Check_Button *output_transparent_background;
   Fl_Check_Button *outputTitlebarToggle;
   Fl_Check_Button *outputFullscreenToggle;
+  CameraMinimap *cameraMinimap;
+  Fl_Value_Input *cameraTargetXInput;
+  Fl_Value_Input *cameraTargetYInput;
+  Fl_Value_Input *cameraTargetZInput;
+  Fl_Value_Input *cameraDistanceInput;
+  Fl_Value_Input *cameraFOVInput;
+  Fl_Box *cameraAspectLabel;
+  Fl_Box *cameraOutputSizeLabel;
+  Fl_Box *cameraViewportPixelsLabel;
+  Fl_Box *cameraViewportWorldLabel;
+  Fl_Button *cameraPresetButtons[CAMERA_PRESET_COUNT];
 private:
   void cb_playback_show_hide_i(Fl_Check_Button*, void*);
   static void cb_playback_show_hide(Fl_Check_Button*, void*);
@@ -253,6 +265,7 @@ public:
   void fullscreen();
   void resize(int x, int y, int w, int h);
   void syncPlaybackWindowControls();
+  void syncCameraControls();
   ImageBox * loadImage(const char *filename);
   ~AnimataUI();
   Fl_File_Chooser *fileChooser; 

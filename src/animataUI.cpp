@@ -52,6 +52,41 @@ void set_int_input_value(Fl_Int_Input *input, int value) {
   input->value(buffer);
 }
 
+void set_value_input_value(Fl_Value_Input *input, double value) {
+  if (!input) return;
+  input->value(value);
+}
+
+void camera_input_cb(Fl_Widget*, void *data) {
+  AnimataUI *owner = static_cast<AnimataUI *>(data);
+  if (!owner || !owner->editorBox) return;
+  owner->editorBox->setCameraFromUI(
+      (float)owner->cameraTargetXInput->value(),
+      (float)owner->cameraTargetYInput->value(),
+      (float)owner->cameraTargetZInput->value(),
+      (float)owner->cameraDistanceInput->value(),
+      (float)owner->cameraFOVInput->value());
+  owner->syncCameraControls();
+}
+
+void camera_center_cb(Fl_Widget*, void*) {
+  if (ui && ui->editorBox) ui->editorBox->centerCameraOnOutput();
+}
+
+void camera_reset_cb(Fl_Widget*, void*) {
+  if (ui && ui->editorBox) ui->editorBox->resetCamera();
+}
+
+void camera_preset_cb(Fl_Widget*, void *data) {
+  if (!ui || !ui->editorBox) return;
+  int slot = (int)(long)data;
+  if (Fl::event_state(FL_SHIFT)) {
+    ui->editorBox->captureCameraPreset(slot);
+  } else {
+    ui->editorBox->recallCameraPreset(slot);
+  }
+}
+
 }
 
 GravityDial::GravityDial(int X, int Y, int W, int H, const char *L) : Fl_Dial(X, Y, W, H, L) {}
@@ -1424,25 +1459,132 @@ AnimataUI::AnimataUI() {
         o->resizable(NULL);
         o->end();
       } // Fl_Group* o
-      { Fl_Group* o = new Fl_Group(0, 525, 2048, 135, "&6 Camera");
-        o->tooltip("Set up cameras in this tab.");
-        o->box(FL_FLAT_BOX);
-        o->color((Fl_Color)30);
-        o->selection_color((Fl_Color)30);
-        o->labelsize(11);
-        o->labelcolor(FL_BACKGROUND2_COLOR);
-        o->hide();
-        { Fl_Box* o = new Fl_Box(20, 545, 360, 80, "Camera panel features are not implemented yet.\nRight-drag pans the camera.\nMouse wheel zooms.");
-          o->box(FL_BORDER_BOX);
-          o->color((Fl_Color)30);
-          o->selection_color((Fl_Color)30);
-          o->labelsize(11);
-          o->labelcolor(FL_BACKGROUND2_COLOR);
-          o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE|FL_ALIGN_WRAP);
-        } // Fl_Box* o
-        o->resizable(NULL);
-        o->end();
-      } // Fl_Group* o
+	      { Fl_Group* o = new Fl_Group(0, 525, 2048, 135, "&6 Camera");
+	        o->tooltip("Set up cameras in this tab.");
+	        o->box(FL_FLAT_BOX);
+	        o->color((Fl_Color)30);
+	        o->selection_color((Fl_Color)30);
+	        o->labelsize(11);
+	        o->labelcolor(FL_BACKGROUND2_COLOR);
+	        o->hide();
+	        { cameraMinimap = new CameraMinimap(15, 545, 150, 92);
+	          cameraMinimap->box(FL_BORDER_BOX);
+	          cameraMinimap->tooltip("World overview. Yellow rectangle is the current camera viewport.");
+	        } // CameraMinimap* cameraMinimap
+	        { cameraTargetXInput = new Fl_Value_Input(215, 546, 58, 20, "target x");
+	          cameraTargetXInput->box(FL_BORDER_BOX);
+	          cameraTargetXInput->color((Fl_Color)30);
+	          cameraTargetXInput->selection_color((Fl_Color)3);
+	          cameraTargetXInput->labelsize(10);
+	          cameraTargetXInput->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraTargetXInput->textsize(10);
+	          cameraTargetXInput->textcolor(FL_BACKGROUND2_COLOR);
+	          cameraTargetXInput->step(1);
+	          cameraTargetXInput->callback(camera_input_cb, this);
+	        } // Fl_Value_Input* cameraTargetXInput
+	        { cameraTargetYInput = new Fl_Value_Input(320, 546, 58, 20, "target y");
+	          cameraTargetYInput->box(FL_BORDER_BOX);
+	          cameraTargetYInput->color((Fl_Color)30);
+	          cameraTargetYInput->selection_color((Fl_Color)3);
+	          cameraTargetYInput->labelsize(10);
+	          cameraTargetYInput->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraTargetYInput->textsize(10);
+	          cameraTargetYInput->textcolor(FL_BACKGROUND2_COLOR);
+	          cameraTargetYInput->step(1);
+	          cameraTargetYInput->callback(camera_input_cb, this);
+	        } // Fl_Value_Input* cameraTargetYInput
+	        { cameraTargetZInput = new Fl_Value_Input(425, 546, 58, 20, "target z");
+	          cameraTargetZInput->box(FL_BORDER_BOX);
+	          cameraTargetZInput->color((Fl_Color)30);
+	          cameraTargetZInput->selection_color((Fl_Color)3);
+	          cameraTargetZInput->labelsize(10);
+	          cameraTargetZInput->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraTargetZInput->textsize(10);
+	          cameraTargetZInput->textcolor(FL_BACKGROUND2_COLOR);
+	          cameraTargetZInput->step(1);
+	          cameraTargetZInput->callback(camera_input_cb, this);
+	        } // Fl_Value_Input* cameraTargetZInput
+	        { cameraDistanceInput = new Fl_Value_Input(215, 572, 58, 20, "distance");
+	          cameraDistanceInput->box(FL_BORDER_BOX);
+	          cameraDistanceInput->color((Fl_Color)30);
+	          cameraDistanceInput->selection_color((Fl_Color)3);
+	          cameraDistanceInput->labelsize(10);
+	          cameraDistanceInput->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraDistanceInput->textsize(10);
+	          cameraDistanceInput->textcolor(FL_BACKGROUND2_COLOR);
+	          cameraDistanceInput->step(1);
+	          cameraDistanceInput->callback(camera_input_cb, this);
+	        } // Fl_Value_Input* cameraDistanceInput
+	        { cameraFOVInput = new Fl_Value_Input(320, 572, 58, 20, "fov");
+	          cameraFOVInput->box(FL_BORDER_BOX);
+	          cameraFOVInput->color((Fl_Color)30);
+	          cameraFOVInput->selection_color((Fl_Color)3);
+	          cameraFOVInput->labelsize(10);
+	          cameraFOVInput->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraFOVInput->textsize(10);
+	          cameraFOVInput->textcolor(FL_BACKGROUND2_COLOR);
+	          cameraFOVInput->step(1);
+	          cameraFOVInput->callback(camera_input_cb, this);
+	        } // Fl_Value_Input* cameraFOVInput
+	        { Fl_Button* o = new Fl_Button(410, 572, 60, 20, "Center");
+	          o->tooltip("Center camera on the output rectangle.");
+	          o->box(FL_BORDER_BOX);
+	          o->color((Fl_Color)30);
+	          o->selection_color((Fl_Color)3);
+	          o->labelsize(10);
+	          o->labelcolor(FL_BACKGROUND2_COLOR);
+	          o->callback(camera_center_cb);
+	        } // Fl_Button* o
+	        { Fl_Button* o = new Fl_Button(475, 572, 52, 20, "Reset");
+	          o->tooltip("Reset camera target, distance, and field of view.");
+	          o->box(FL_BORDER_BOX);
+	          o->color((Fl_Color)30);
+	          o->selection_color((Fl_Color)3);
+	          o->labelsize(10);
+	          o->labelcolor(FL_BACKGROUND2_COLOR);
+	          o->callback(camera_reset_cb);
+	        } // Fl_Button* o
+	        { cameraAspectLabel = new Fl_Box(190, 602, 105, 16, "aspect --");
+	          cameraAspectLabel->labelsize(10);
+	          cameraAspectLabel->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraAspectLabel->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+	        } // Fl_Box* cameraAspectLabel
+	        { cameraOutputSizeLabel = new Fl_Box(300, 602, 130, 16, "output --");
+	          cameraOutputSizeLabel->labelsize(10);
+	          cameraOutputSizeLabel->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraOutputSizeLabel->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+	        } // Fl_Box* cameraOutputSizeLabel
+	        { cameraViewportPixelsLabel = new Fl_Box(435, 602, 130, 16, "viewport --");
+	          cameraViewportPixelsLabel->labelsize(10);
+	          cameraViewportPixelsLabel->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraViewportPixelsLabel->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+	        } // Fl_Box* cameraViewportPixelsLabel
+	        { cameraViewportWorldLabel = new Fl_Box(570, 602, 120, 16, "world --");
+	          cameraViewportWorldLabel->labelsize(10);
+	          cameraViewportWorldLabel->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraViewportWorldLabel->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+	        } // Fl_Box* cameraViewportWorldLabel
+	        { Fl_Box* o = new Fl_Box(715, 548, 72, 16, "presets");
+	          o->labelsize(10);
+	          o->labelcolor(FL_BACKGROUND2_COLOR);
+	          o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+	        } // Fl_Box* o
+	        for (int i = 0; i < CAMERA_PRESET_COUNT; i++) {
+	          int px = 715 + (i % 4) * 36;
+	          int py = 568 + (i / 4) * 28;
+	          cameraPresetButtons[i] = new Fl_Button(px, py, 30, 22);
+	          cameraPresetButtons[i]->copy_label(std::to_string(i + 1).c_str());
+	          cameraPresetButtons[i]->tooltip("Click to recall. Shift-click to store current camera.");
+	          cameraPresetButtons[i]->box(FL_BORDER_BOX);
+	          cameraPresetButtons[i]->color((Fl_Color)30);
+	          cameraPresetButtons[i]->selection_color((Fl_Color)3);
+	          cameraPresetButtons[i]->labelsize(10);
+	          cameraPresetButtons[i]->labelcolor(FL_BACKGROUND2_COLOR);
+	          cameraPresetButtons[i]->callback(camera_preset_cb, (void *)(long)i);
+	        }
+	        o->resizable(NULL);
+	        o->end();
+	      } // Fl_Group* o
       { Fl_Group* o = new Fl_Group(0, 525, 2048, 135, "&7 View");
         o->tooltip("Set up views in this tab.");
         o->box(FL_BORDER_BOX);
@@ -1758,9 +1900,14 @@ AnimataUI::AnimataUI() {
     window->size_range(700, 500);
     window->end();
   } // Fl_Double_Window* window
-  fileChooser = new Fl_File_Chooser(".", "Image Files (*.{jpg,png})", 1, "choose");
-playback = new Playback(0, 0, 640, 480);
-  if (outputDisplayChoice)
+	fileChooser = new Fl_File_Chooser(".", "Image Files (*.{jpg,png})", 1, "choose");
+	playback = new Playback(0, 0, 640, 480);
+	playback->getCamera()->setParent(editorBox->getCamera());
+	if (cameraMinimap)
+	{
+	  cameraMinimap->setEditor(editorBox);
+	}
+	if (outputDisplayChoice)
   {
     int displayCount = Fl::screen_count();
     for (int i = 0; i < displayCount; i++)
@@ -1771,10 +1918,11 @@ playback = new Playback(0, 0, 640, 480);
       snprintf(label, sizeof(label), "display %d (%dx%d)", i + 1, displayW, displayH);
       outputDisplayChoice->add(label);
     }
-  }
-  syncPlaybackWindowControls();
-//editorBox->getCamera()->setClone(playback->getCamera()->setCloned());
-}
+	  }
+	  syncPlaybackWindowControls();
+	  syncCameraControls();
+	//editorBox->getCamera()->setClone(playback->getCamera()->setCloned());
+	}
 
 void AnimataUI::show() {
   settings.mode = ANIMATA_MODE_TEXTURE_POSITION;
@@ -1804,6 +1952,63 @@ void AnimataUI::syncPlaybackWindowControls() {
     outputTitlebarToggle->value(playback->isDecorated());
   if (outputFullscreenToggle)
     outputFullscreenToggle->value(playback->isFullscreenEnabled());
+}
+
+void AnimataUI::syncCameraControls() {
+  if (!editorBox)
+    return;
+
+  Camera *camera = editorBox->getCamera();
+  if (!camera)
+    return;
+
+  Vector3D *target = camera->getTarget();
+  set_value_input_value(cameraTargetXInput, target->x);
+  set_value_input_value(cameraTargetYInput, target->y);
+  set_value_input_value(cameraTargetZInput, target->z);
+  set_value_input_value(cameraDistanceInput, camera->getDistance());
+  set_value_input_value(cameraFOVInput, camera->getFOV());
+
+  char label[128];
+  float aspect = editorBox->getOutputHeight() > 0 ?
+    (float)editorBox->getOutputWidth() / (float)editorBox->getOutputHeight() : 1.f;
+  snprintf(label, sizeof(label), "aspect %.3f", aspect);
+  if (cameraAspectLabel)
+    cameraAspectLabel->copy_label(label);
+
+  snprintf(label, sizeof(label), "output %dx%d",
+    editorBox->getOutputWidth(), editorBox->getOutputHeight());
+  if (cameraOutputSizeLabel)
+    cameraOutputSizeLabel->copy_label(label);
+
+  snprintf(label, sizeof(label), "viewport %dx%d px",
+    camera->getPictureWidth(), camera->getPictureHeight());
+  if (cameraViewportPixelsLabel)
+    cameraViewportPixelsLabel->copy_label(label);
+
+  float minX, minY, maxX, maxY;
+  editorBox->getCameraViewportWorldBounds(minX, minY, maxX, maxY);
+  snprintf(label, sizeof(label), "world %.0fx%.0f",
+    maxX - minX, maxY - minY);
+  if (cameraViewportWorldLabel)
+    cameraViewportWorldLabel->copy_label(label);
+
+  for (int i = 0; i < CAMERA_PRESET_COUNT; i++)
+  {
+    if (!cameraPresetButtons[i])
+      continue;
+
+    bool saved = editorBox->isCameraPresetSet(i);
+    char presetLabel[8];
+    snprintf(presetLabel, sizeof(presetLabel), saved ? "*%d" : "%d", i + 1);
+    cameraPresetButtons[i]->copy_label(presetLabel);
+    cameraPresetButtons[i]->color(saved ? (Fl_Color)3 : (Fl_Color)30);
+    cameraPresetButtons[i]->labelcolor(saved ? FL_BLACK : FL_BACKGROUND2_COLOR);
+    cameraPresetButtons[i]->redraw();
+  }
+
+  if (cameraMinimap)
+    cameraMinimap->redraw();
 }
 
 ImageBox * AnimataUI::loadImage(const char *filename) {

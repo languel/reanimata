@@ -40,6 +40,16 @@ const int kDefaultOutputHeight = 1080;
 
 }
 
+CameraDocumentState::CameraDocumentState()
+{
+	saved = 0;
+	targetX = 0.f;
+	targetY = 0.f;
+	targetZ = 0.f;
+	distance = 150.f;
+	fov = 90.f;
+}
+
 SceneDocumentState::SceneDocumentState()
 {
 	outputWidth = kDefaultOutputWidth;
@@ -370,6 +380,49 @@ void IO::saveCurrentLayer(TiXmlElement *parent, const SceneDocumentState *state)
 	parent->LinkEndChild(currentLayerXML);
 }
 
+void IO::saveCamera(TiXmlElement *parent, const SceneDocumentState *state)
+{
+	if (state == NULL || !state->camera.saved)
+		return;
+
+	TiXmlElement *cameraXML = new TiXmlElement("camera");
+	cameraXML->SetDoubleAttribute("targetX", state->camera.targetX);
+	cameraXML->SetDoubleAttribute("targetY", state->camera.targetY);
+	cameraXML->SetDoubleAttribute("targetZ", state->camera.targetZ);
+	cameraXML->SetDoubleAttribute("distance", state->camera.distance);
+	cameraXML->SetDoubleAttribute("fov", state->camera.fov);
+	parent->LinkEndChild(cameraXML);
+}
+
+void IO::saveCameraPresets(TiXmlElement *parent, const SceneDocumentState *state)
+{
+	if (state == NULL)
+		return;
+
+	TiXmlElement *presetsXML = NULL;
+	for (int i = 0; i < CAMERA_PRESET_COUNT; i++)
+	{
+		const CameraDocumentState &preset = state->cameraPresets[i];
+		if (!preset.saved)
+			continue;
+
+		if (!presetsXML)
+		{
+			presetsXML = new TiXmlElement("cameraPresets");
+			parent->LinkEndChild(presetsXML);
+		}
+
+		TiXmlElement *presetXML = new TiXmlElement("preset");
+		presetXML->SetAttribute("slot", i);
+		presetXML->SetDoubleAttribute("targetX", preset.targetX);
+		presetXML->SetDoubleAttribute("targetY", preset.targetY);
+		presetXML->SetDoubleAttribute("targetZ", preset.targetZ);
+		presetXML->SetDoubleAttribute("distance", preset.distance);
+		presetXML->SetDoubleAttribute("fov", preset.fov);
+		presetsXML->LinkEndChild(presetXML);
+	}
+}
+
 void IO::buildDocument(TiXmlDocument *doc, Layer *rootLayer,
 	const SceneDocumentState *state, bool absoluteTexturePaths)
 {
@@ -385,6 +438,8 @@ void IO::buildDocument(TiXmlDocument *doc, Layer *rootLayer,
 
 	saveSettings(animata, state);
 	saveCurrentLayer(animata, state);
+	saveCamera(animata, state);
+	saveCameraPresets(animata, state);
 
 	if (rootLayer)
 		saveLayer(animata, rootLayer, absoluteTexturePaths);
@@ -871,6 +926,61 @@ void IO::loadCurrentLayerPath(TiXmlNode *parent, SceneDocumentState *state)
 	}
 }
 
+void IO::loadCamera(TiXmlNode *parent, SceneDocumentState *state)
+{
+	if (state == NULL || parent == NULL)
+		return;
+
+	TiXmlNode *cameraNode = parent->FirstChild("camera");
+	if (cameraNode == NULL)
+		return;
+
+	TiXmlElement *camera = cameraNode->ToElement();
+	if (camera == NULL)
+		return;
+
+	CameraDocumentState loaded;
+	QUERY_ATTR(camera, "targetX", loaded.targetX, loaded.targetX);
+	QUERY_ATTR(camera, "targetY", loaded.targetY, loaded.targetY);
+	QUERY_ATTR(camera, "targetZ", loaded.targetZ, loaded.targetZ);
+	QUERY_ATTR(camera, "distance", loaded.distance, loaded.distance);
+	QUERY_ATTR(camera, "fov", loaded.fov, loaded.fov);
+	loaded.saved = 1;
+	state->camera = loaded;
+}
+
+void IO::loadCameraPresets(TiXmlNode *parent, SceneDocumentState *state)
+{
+	if (state == NULL || parent == NULL)
+		return;
+
+	TiXmlNode *presetsNode = parent->FirstChild("cameraPresets");
+	if (presetsNode == NULL)
+		return;
+
+	TiXmlNode *presetNode = NULL;
+	while ((presetNode = presetsNode->IterateChildren(presetNode)))
+	{
+		TiXmlElement *preset = presetNode->ToElement();
+		if (preset == NULL)
+			continue;
+
+		int slot;
+		QUERY_CRITICAL_ATTR(preset, "slot", slot);
+		if (slot < 0 || slot >= CAMERA_PRESET_COUNT)
+			continue;
+
+		CameraDocumentState loaded;
+		QUERY_ATTR(preset, "targetX", loaded.targetX, loaded.targetX);
+		QUERY_ATTR(preset, "targetY", loaded.targetY, loaded.targetY);
+		QUERY_ATTR(preset, "targetZ", loaded.targetZ, loaded.targetZ);
+		QUERY_ATTR(preset, "distance", loaded.distance, loaded.distance);
+		QUERY_ATTR(preset, "fov", loaded.fov, loaded.fov);
+		loaded.saved = 1;
+		state->cameraPresets[slot] = loaded;
+	}
+}
+
 Layer *IO::loadDocument(TiXmlDocument *doc, SceneDocumentState *state)
 {
 	TiXmlHandle docHandle(doc);
@@ -881,6 +991,8 @@ Layer *IO::loadDocument(TiXmlDocument *doc, SceneDocumentState *state)
 
 	loadSettings(animataNode, state);
 	loadCurrentLayerPath(animataNode, state);
+	loadCamera(animataNode, state);
+	loadCameraPresets(animataNode, state);
 
 	TiXmlNode *rootLayerNode = animataNode->FirstChild("layer");
 	if (rootLayerNode == NULL)
