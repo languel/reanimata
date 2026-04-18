@@ -17,6 +17,10 @@ Highlights
 - Native Syphon output on macOS
 - Configurable output resolution and transparent background
 - Output window controls for display, position, titlebar, and fullscreen
+- Camera panel with frame controls, saved camera presets, and a minimap
+- Mesh editing for vertices, edges, and triangles, including Delete-key removal
+- Image import by file picker, drag and drop, and paste from the clipboard
+- Default save-time asset consolidation for attached images
 - Undo/redo and app-local copy/paste for editor operations
 
 Quick Start
@@ -28,6 +32,58 @@ cmake -S . -B build-xcode -G Xcode
 cmake --build build-xcode --config Debug --parallel
 open build-xcode/Debug/Reanimata.app
 ```
+
+Build Products
+--------------
+
+The normal development build product is:
+
+```text
+build-xcode/Debug/Reanimata.app
+```
+
+For a portable packaged app with Homebrew FLTK libraries copied into the bundle,
+run:
+
+```bash
+cmake --install build-xcode --config Debug --prefix build-package
+```
+
+That writes:
+
+```text
+build-package/Reanimata.app
+```
+
+Editor Notes
+------------
+
+- The `Camera` tab edits the shared editor/output camera. Use `Frame Selected`
+  or `F` to frame the current selection, and `Frame All` or `Shift-F` to frame
+  the whole scene.
+- Camera presets store the current target, distance, and FOV. Shift-click a
+  preset slot to save it; click a saved slot to recall it.
+- The `Image` tab supports one attached texture per mesh/layer. Use sibling or
+  child layers when a scene needs multiple imported images.
+- Image assets are consolidated by default when saving. Reanimata copies
+  attached image files next to the `.nmt` scene, preserves relative subfolders
+  where possible, and writes relative texture paths into the scene file.
+- In mesh select mode, vertices, explicit mesh edges, and triangles can be
+  selected. The Delete key removes the selected mesh, skeleton, or triangle
+  elements; if nothing is selected, it removes the item currently under the
+  cursor.
+- Right-drag pans the camera. Left-drag performs the active edit operation.
+
+Shortcuts
+---------
+
+- `Esc`: clear selection or cancel the current continuous action
+- `Delete` / `Backspace`: delete selected or pointed elements
+- `F`: frame selected
+- `Shift-F`: frame all
+- `Alt-P`: toggle simulation
+- `Command-Enter`: toggle simulation
+- `Command-F`: toggle output fullscreen
 
 Documentation
 -------------
