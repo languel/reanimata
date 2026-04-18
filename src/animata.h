@@ -249,7 +249,12 @@ class AnimataWindow : public Fl_Gl_Window
 			void syncPlaybackCamera(void);
 			static void expandBounds(WorldBounds &bounds, float x, float y);
 			void expandLayerBounds(WorldBounds &bounds, Layer *layer);
-			void copyJointState(Joint *dst, Joint *src);
+				void expandLayerSelectionBounds(WorldBounds &bounds, Layer *layer);
+				bool getSelectionBounds(float &minX, float &minY,
+					float &maxX, float &maxY);
+				void frameBounds(float minX, float minY, float maxX, float maxY);
+				void frameLegacySceneCamera(void);
+				void copyJointState(Joint *dst, Joint *src);
 		void copyBoneState(Bone *dst, Bone *src);
 		Layer *buildSelectionClipboardLayer(void);
 		SceneDocumentState buildDocumentState(void) const;
@@ -329,7 +334,10 @@ class AnimataWindow : public Fl_Gl_Window
 			void setOutputSize(int width, int height);
 			void setTransparentBackground(int enabled);
 			void centerCameraOnOutput(void);
+			void centerCameraOnScene(void);
 			void resetCamera(void);
+			void frameSelected(void);
+			void frameAll(void);
 			void setCameraFromUI(float targetX, float targetY, float targetZ,
 				float distance, float fov);
 			void syncCameraUI(void);

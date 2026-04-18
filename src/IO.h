@@ -42,7 +42,7 @@ using namespace std;
 namespace Animata
 {
 
-static const int CAMERA_PRESET_COUNT = 8;
+static const int CAMERA_PRESET_COUNT = 16;
 
 struct CameraDocumentState
 {

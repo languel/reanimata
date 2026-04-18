@@ -34,11 +34,6 @@ CameraMinimap::CameraMinimap(int x, int y, int w, int h, const char *label) :
 	Fl_Widget(x, y, w, h, label)
 {
 	editor = NULL;
-	draggingViewport = false;
-	dragStartWorldX = 0.f;
-	dragStartWorldY = 0.f;
-	dragStartTargetX = 0.f;
-	dragStartTargetY = 0.f;
 }
 
 void CameraMinimap::setEditor(AnimataWindow *window)
@@ -54,29 +49,6 @@ bool CameraMinimap::calculateMap(float &worldMinX, float &worldMinY,
 		return false;
 
 	editor->getWorldBounds(worldMinX, worldMinY, worldMaxX, worldMaxY);
-
-	float camMinX, camMinY, camMaxX, camMaxY;
-	editor->getCameraViewportWorldBounds(camMinX, camMinY, camMaxX, camMaxY);
-
-	float outputMinX = 0.f;
-	float outputMinY = 0.f;
-	float outputMaxX = (float)editor->getOutputWidth();
-	float outputMaxY = (float)editor->getOutputHeight();
-
-	worldMinX = std::min(worldMinX, outputMinX);
-	worldMinY = std::min(worldMinY, outputMinY);
-	worldMaxX = std::max(worldMaxX, outputMaxX);
-	worldMaxY = std::max(worldMaxY, outputMaxY);
-
-	/* Keep the map anchored to the set/output. Only include the camera center,
-	 * not the full camera extents, or a large viewport normalizes back to the
-	 * full minimap and appears frozen. */
-	float camCenterX = (camMinX + camMaxX) * 0.5f;
-	float camCenterY = (camMinY + camMaxY) * 0.5f;
-	worldMinX = std::min(worldMinX, camCenterX);
-	worldMinY = std::min(worldMinY, camCenterY);
-	worldMaxX = std::max(worldMaxX, camCenterX);
-	worldMaxY = std::max(worldMaxY, camCenterY);
 
 	float worldW = worldMaxX - worldMinX;
 	float worldH = worldMaxY - worldMinY;
@@ -97,70 +69,6 @@ bool CameraMinimap::calculateMap(float &worldMinX, float &worldMinY,
 	originX = x() + (w() - drawW) * 0.5f;
 	originY = y() + (h() - drawH) * 0.5f;
 	return true;
-}
-
-void CameraMinimap::screenToWorld(int screenX, int screenY, float &worldX,
-	float &worldY) const
-{
-	float worldMinX, worldMinY, worldMaxX, worldMaxY, scale, originX, originY;
-	if (!calculateMap(worldMinX, worldMinY, worldMaxX, worldMaxY,
-		scale, originX, originY))
-	{
-		worldX = 0.f;
-		worldY = 0.f;
-		return;
-	}
-
-	worldX = worldMinX + ((float)screenX - originX) / scale;
-	worldY = worldMinY + ((float)screenY - originY) / scale;
-}
-
-int CameraMinimap::handle(int event)
-{
-	if (!editor)
-		return Fl_Widget::handle(event);
-
-	switch (event)
-	{
-		case FL_PUSH:
-			if (Fl::event_button() != FL_LEFT_MOUSE)
-				return Fl_Widget::handle(event);
-			screenToWorld(Fl::event_x(), Fl::event_y(),
-				dragStartWorldX, dragStartWorldY);
-			{
-				Vector3D *target = editor->getCamera()->getTarget();
-				dragStartTargetX = target->x;
-				dragStartTargetY = target->y;
-			}
-			draggingViewport = true;
-			return 1;
-
-		case FL_DRAG:
-			if (!draggingViewport)
-				return Fl_Widget::handle(event);
-			{
-				float worldX, worldY;
-				screenToWorld(Fl::event_x(), Fl::event_y(), worldX, worldY);
-				Vector3D *target = editor->getCamera()->getTarget();
-				editor->setCameraFromUI(
-					dragStartTargetX + worldX - dragStartWorldX,
-					dragStartTargetY + worldY - dragStartWorldY,
-					target->z,
-					editor->getCamera()->getDistance(),
-					editor->getCamera()->getFOV());
-			}
-			return 1;
-
-		case FL_RELEASE:
-			if (draggingViewport)
-			{
-				draggingViewport = false;
-				return 1;
-			}
-			break;
-	}
-
-	return Fl_Widget::handle(event);
 }
 
 void CameraMinimap::draw()
@@ -186,35 +94,46 @@ void CameraMinimap::draw()
 		return;
 	}
 
+	int mapX = (int)ox;
+	int mapY = (int)oy;
+	int mapW = std::max(1, (int)((worldMaxX - worldMinX) * s));
+	int mapH = std::max(1, (int)((worldMaxY - worldMinY) * s));
+
 	float camMinX, camMinY, camMaxX, camMaxY;
 	editor->getCameraViewportWorldBounds(camMinX, camMinY, camMaxX, camMaxY);
 	float camCenterX = (camMinX + camMaxX) * 0.5f;
 	float camCenterY = (camMinY + camMaxY) * 0.5f;
 
-	int outX = (int)(ox + (0.f - worldMinX) * s);
-	int outY = (int)(oy + (0.f - worldMinY) * s);
-	int outW = std::max(1, (int)(editor->getOutputWidth() * s));
-	int outH = std::max(1, (int)(editor->getOutputHeight() * s));
 	fl_color((Fl_Color)30);
-	fl_rectf(outX, outY, outW, outH);
+	fl_rectf(mapX, mapY, mapW, mapH);
 	fl_color(FL_DARK2);
-	fl_rect(outX, outY, outW, outH);
+	fl_rect(mapX, mapY, mapW, mapH);
 
-	int camX = clamp_draw_coord(ox + (camMinX - worldMinX) * s);
-	int camY = clamp_draw_coord(oy + (camMinY - worldMinY) * s);
-	int camRight = clamp_draw_coord(ox + (camMaxX - worldMinX) * s);
-	int camBottom = clamp_draw_coord(oy + (camMaxY - worldMinY) * s);
-	int camW = std::max(1, camRight - camX);
-	int camH = std::max(1, camBottom - camY);
-	fl_color(FL_YELLOW);
-	fl_rect(camX, camY, camW, camH);
-	fl_line(camX, camY, camX + camW, camY + camH);
-	fl_line(camX + camW, camY, camX, camY + camH);
+	float visibleMinX = std::max(camMinX, worldMinX);
+	float visibleMinY = std::max(camMinY, worldMinY);
+	float visibleMaxX = std::min(camMaxX, worldMaxX);
+	float visibleMaxY = std::min(camMaxY, worldMaxY);
+
+	if (visibleMaxX > visibleMinX && visibleMaxY > visibleMinY)
+	{
+		int camX = clamp_draw_coord(ox + (visibleMinX - worldMinX) * s);
+		int camY = clamp_draw_coord(oy + (visibleMinY - worldMinY) * s);
+		int camRight = clamp_draw_coord(ox + (visibleMaxX - worldMinX) * s);
+		int camBottom = clamp_draw_coord(oy + (visibleMaxY - worldMinY) * s);
+		int camW = std::max(1, camRight - camX);
+		int camH = std::max(1, camBottom - camY);
+		fl_color(FL_YELLOW);
+		fl_rect(camX, camY, camW, camH);
+	}
 
 	int targetX = (int)(ox + (camCenterX - worldMinX) * s);
 	int targetY = (int)(oy + (camCenterY - worldMinY) * s);
-	fl_line(targetX - 4, targetY, targetX + 4, targetY);
-	fl_line(targetX, targetY - 4, targetX, targetY + 4);
+	if (targetX >= mapX && targetX <= mapX + mapW &&
+		targetY >= mapY && targetY <= mapY + mapH)
+	{
+		fl_line(targetX - 4, targetY, targetX + 4, targetY);
+		fl_line(targetX, targetY - 4, targetX, targetY + 4);
+	}
 
 	fl_pop_clip();
 }

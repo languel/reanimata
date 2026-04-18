@@ -5,6 +5,9 @@ code_name {.cpp}
 decl {class Fl_Eval_Slider;} {public
 }
 
+decl {\#include "CameraMinimap.h"} {public
+}
+
 class AnimataUI {open
 } {
   decl {Playback *playback;} {public
@@ -603,111 +606,190 @@ editorBox->setLayerPrefsFromUI(PREFS_LAYER_VISIBILITY, &tempStorage);}
             }
           }
         }
-        Fl_Group {} {
-          label {&6 Camera} open
-          tooltip {Set up cameras in this tab.} xywh {0 525 2048 135} box FLAT_BOX color 30 selection_color 30 labelsize 11 labelcolor 7 hide
-          code0 {o->resizable(NULL);}
-        } {
-          Fl_Box {} {
-            label {world / camera}
-            xywh {15 545 150 92} box BORDER_BOX color 0 labelsize 10 labelcolor 7
-          }
-          Fl_Box {} {
-            label {Target X}
-            xywh {215 534 90 12} labelsize 10 labelcolor 7 align 4
-          }
-          Fl_Value_Input cameraTargetXInput {
-            xywh {215 546 80 21} box BORDER_BOX color 30 selection_color 3 textcolor 7
-          }
-          Fl_Box {} {
-            label {Target Y}
-            xywh {320 534 90 12} labelsize 10 labelcolor 7 align 4
-          }
-          Fl_Value_Input cameraTargetYInput {
-            xywh {320 546 80 21} box BORDER_BOX color 30 selection_color 3 textcolor 7
-          }
-          Fl_Box {} {
-            label {Target Z}
-            xywh {425 534 90 12} labelsize 10 labelcolor 7 align 4
-          }
-          Fl_Value_Input cameraTargetZInput {
-            xywh {425 546 80 21} box BORDER_BOX color 30 selection_color 3 textcolor 7
-          }
-          Fl_Box {} {
-            label Distance
-            xywh {215 560 90 12} labelsize 10 labelcolor 7 align 4
-          }
-          Fl_Value_Input cameraDistanceInput {
-            xywh {215 572 80 21} box BORDER_BOX color 30 selection_color 3 textcolor 7
-          }
-          Fl_Box {} {
-            label FOV
-            xywh {320 560 90 12} labelsize 10 labelcolor 7 align 4
-          }
-          Fl_Value_Input cameraFOVInput {
-            xywh {320 572 80 21} box BORDER_BOX color 30 selection_color 3 textcolor 7
-          }
-          Fl_Button {} {
-            label Center
-            xywh {410 572 55 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label Reset
-            xywh {475 572 55 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Box {} {
-            label {Aspect: 1.33}
-            xywh {180 602 130 16} labelsize 10 labelcolor 7 align 20
-          }
-          Fl_Box {} {
-            label {Output: 640 x 480}
-            xywh {315 602 145 16} labelsize 10 labelcolor 7 align 20
-          }
-          Fl_Box {} {
-            label {Viewport px: 640 x 480}
-            xywh {465 602 120 16} labelsize 10 labelcolor 7 align 20
-          }
-          Fl_Box {} {
-            label {World: 640 x 480}
-            xywh {590 602 110 16} labelsize 10 labelcolor 7 align 20
-          }
-          Fl_Box {} {
-            label Presets
-            xywh {715 532 220 14} labelsize 10 labelcolor 7 align 20
-          }
-          Fl_Button {} {
-            label 1
-            xywh {715 548 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label 2
-            xywh {755 548 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label 3
-            xywh {795 548 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label 4
-            xywh {835 548 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label 5
-            xywh {715 574 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label 6
-            xywh {755 574 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label 7
-            xywh {795 574 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-          Fl_Button {} {
-            label 8
-            xywh {835 574 34 22} box BORDER_BOX color 30 selection_color 3 labelsize 11 labelcolor 7
-          }
-        }
+	        Fl_Group {} {
+	          label {&6 Camera} open
+	          xywh {0 525 2048 135} box FLAT_BOX color 30 selection_color 30 labelsize 11 labelcolor 7 hide
+	          code0 {o->resizable(NULL);}
+	        } {
+	          Fl_Box cameraMinimap {
+	            tooltip {Gray area: world/scene bounds. Yellow outline: camera/output coverage inside the world.}
+	            xywh {15 540 150 92} box BORDER_BOX color 0 labelsize 10 labelcolor 7
+	            class CameraMinimap
+	          }
+	          Fl_Box {} {
+	            label {target x}
+	            xywh {195 533 72 12} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Value_Input cameraTargetXInput {
+	            callback {editorBox->setCameraFromUI(
+	(float)cameraTargetXInput->value(),
+	(float)cameraTargetYInput->value(),
+	(float)cameraTargetZInput->value(),
+	(float)cameraDistanceInput->value(),
+	(float)cameraFOVInput->value());}
+	            xywh {195 546 72 20} box BORDER_BOX color 30 selection_color 3 textcolor 7 when 12
+	          }
+	          Fl_Box {} {
+	            label {target y}
+	            xywh {280 533 72 12} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Value_Input cameraTargetYInput {
+	            callback {editorBox->setCameraFromUI(
+	(float)cameraTargetXInput->value(),
+	(float)cameraTargetYInput->value(),
+	(float)cameraTargetZInput->value(),
+	(float)cameraDistanceInput->value(),
+	(float)cameraFOVInput->value());}
+	            xywh {280 546 72 20} box BORDER_BOX color 30 selection_color 3 textcolor 7 when 12
+	          }
+	          Fl_Box {} {
+	            label {target z}
+	            xywh {365 533 72 12} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Value_Input cameraTargetZInput {
+	            callback {editorBox->setCameraFromUI(
+	(float)cameraTargetXInput->value(),
+	(float)cameraTargetYInput->value(),
+	(float)cameraTargetZInput->value(),
+	(float)cameraDistanceInput->value(),
+	(float)cameraFOVInput->value());}
+	            xywh {365 546 72 20} box BORDER_BOX color 30 selection_color 3 textcolor 7 when 12
+	          }
+	          Fl_Box {} {
+	            label distance
+	            xywh {195 567 72 12} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Value_Input cameraDistanceInput {
+	            callback {editorBox->setCameraFromUI(
+	(float)cameraTargetXInput->value(),
+	(float)cameraTargetYInput->value(),
+	(float)cameraTargetZInput->value(),
+	(float)cameraDistanceInput->value(),
+	(float)cameraFOVInput->value());}
+	            xywh {195 580 72 20} box BORDER_BOX color 30 selection_color 3 textcolor 7 when 12
+	          }
+	          Fl_Box {} {
+	            label fov
+	            xywh {280 567 72 12} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Value_Input cameraFOVInput {
+	            callback {editorBox->setCameraFromUI(
+	(float)cameraTargetXInput->value(),
+	(float)cameraTargetYInput->value(),
+	(float)cameraTargetZInput->value(),
+	(float)cameraDistanceInput->value(),
+	(float)cameraFOVInput->value());}
+	            xywh {280 580 72 20} box BORDER_BOX color 30 selection_color 3 textcolor 7 when 12
+	          }
+	          Fl_Button {} {
+	            label Center
+	            callback {editorBox->centerCameraOnScene();}
+	            tooltip {Center camera on the scene.}
+	            xywh {465 546 105 20} box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label Reset
+	            callback {editorBox->resetCamera();}
+	            tooltip {Reset camera distance/FOV and frame the scene.}
+	            xywh {580 546 105 20} box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label {Frame Selected}
+	            callback {editorBox->frameSelected();}
+	            tooltip {Frame selected elements (F).}
+	            xywh {465 574 105 20} box BORDER_BOX shortcut 0x66 color 30 selection_color 3 labelsize 10 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label {Frame All}
+	            callback {editorBox->frameAll();}
+	            tooltip {Frame the whole scene (Shift-F).}
+	            xywh {580 574 105 20} box BORDER_BOX shortcut 0x10066 color 30 selection_color 3 labelsize 10 labelcolor 7
+	          }
+	          Fl_Box {} {
+	            label {aspect --}
+	            xywh {195 612 100 16} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Box {} {
+	            label {output --}
+	            xywh {300 612 125 16} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Box {} {
+	            label {panel --}
+	            xywh {430 612 125 16} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Box {} {
+	            label {frame --}
+	            xywh {560 612 120 16} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Box {} {
+	            label Presets
+	            xywh {715 533 220 14} labelsize 10 labelcolor 7 align 20
+	          }
+	          Fl_Button {} {
+	            label 1
+	            xywh {715 553 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 2
+	            xywh {751 553 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 3
+	            xywh {787 553 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 4
+	            xywh {823 553 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 5
+	            xywh {715 576 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 6
+	            xywh {751 576 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 7
+	            xywh {787 576 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 8
+	            xywh {823 576 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 9
+	            xywh {715 599 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 10
+	            xywh {751 599 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 11
+	            xywh {787 599 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 12
+	            xywh {823 599 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 13
+	            xywh {715 622 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 14
+	            xywh {751 622 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 15
+	            xywh {787 622 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	          Fl_Button {} {
+	            label 16
+	            xywh {823 622 30 20} box BORDER_BOX color 30 selection_color 3 labelsize 9 labelcolor 7
+	          }
+	        }
         Fl_Group {} {
           label {&7 View} open
           tooltip {Set up views in this tab.} xywh {0 525 2048 135} box BORDER_BOX color 30 selection_color 30 labelsize 11 labelcolor 7 hide

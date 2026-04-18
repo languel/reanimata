@@ -317,17 +317,108 @@ void AnimataWindow::centerCameraOnOutput(void)
 	redraw();
 }
 
-void AnimataWindow::resetCamera(void)
+void AnimataWindow::centerCameraOnScene(void)
 {
-	Vector3D target(outputWidth * 0.5f, outputHeight * 0.5f, 0.f);
+	float minX, minY, maxX, maxY;
+	getWorldBounds(minX, minY, maxX, maxY);
+
+	Vector3D target(
+		minX + (maxX - minX) * 0.5f,
+		minY + (maxY - minY) * 0.5f,
+		camera->getTarget()->z);
 	camera->setTarget(&target);
-	camera->setDistance(150.f);
-	camera->setAspect(outputWidth, outputHeight);
 	syncPlaybackCamera();
 	syncCameraUI();
 	redraw();
 	if (ui && ui->playback)
 		ui->playback->redraw();
+}
+
+void AnimataWindow::resetCamera(void)
+{
+	camera->setDistance(150.f);
+	camera->setFOV(90.f);
+	camera->setAspect(outputWidth, outputHeight);
+
+	float minX, minY, maxX, maxY;
+	if (getWorldBounds(minX, minY, maxX, maxY))
+	{
+		frameBounds(minX, minY, maxX, maxY);
+		return;
+	}
+
+	Vector3D target(outputWidth * 0.5f, outputHeight * 0.5f, 0.f);
+	camera->setTarget(&target);
+	syncPlaybackCamera();
+	syncCameraUI();
+	redraw();
+	if (ui && ui->playback)
+		ui->playback->redraw();
+}
+
+void AnimataWindow::frameBounds(float minX, float minY, float maxX, float maxY)
+{
+	float width = maxX - minX;
+	float height = maxY - minY;
+	if (width < 1.f)
+		width = 1.f;
+	if (height < 1.f)
+		height = 1.f;
+
+	const float margin = 1.12f;
+	width *= margin;
+	height *= margin;
+
+	float aspect = outputHeight > 0 ?
+		(float)outputWidth / (float)outputHeight : 1.f;
+	if (aspect <= 0.f)
+		aspect = 1.f;
+
+	float frameHeight = std::max(height, width / aspect);
+	float fov = camera->getFOV();
+	if (fov < 1.f)
+		fov = 1.f;
+	if (fov > 179.f)
+		fov = 179.f;
+
+	float fovRadians = (float)M_PI * fov / 180.f;
+	float planeDistance = frameHeight / (2.f * tanf(fovRadians * 0.5f));
+	if (planeDistance < 1.f)
+		planeDistance = 1.f;
+
+	Vector3D target(
+		minX + (maxX - minX) * 0.5f,
+		minY + (maxY - minY) * 0.5f,
+		camera->getDistance() - planeDistance);
+	camera->setTarget(&target);
+	syncPlaybackCamera();
+	syncCameraUI();
+	redraw();
+	if (ui && ui->playback)
+		ui->playback->redraw();
+}
+
+void AnimataWindow::frameAll(void)
+{
+	float minX, minY, maxX, maxY;
+	getWorldBounds(minX, minY, maxX, maxY);
+	frameBounds(minX, minY, maxX, maxY);
+}
+
+void AnimataWindow::frameSelected(void)
+{
+	float minX, minY, maxX, maxY;
+	if (getSelectionBounds(minX, minY, maxX, maxY))
+		frameBounds(minX, minY, maxX, maxY);
+	else
+		frameAll();
+}
+
+void AnimataWindow::frameLegacySceneCamera(void)
+{
+	camera->setDistance(150.f);
+	camera->setAspect(outputWidth, outputHeight);
+	frameAll();
 }
 
 void AnimataWindow::setCameraFromUI(float targetX, float targetY, float targetZ,
@@ -345,6 +436,7 @@ void AnimataWindow::setCameraFromUI(float targetX, float targetY, float targetZ,
 	camera->setDistance(distance);
 	camera->setFOV(fov);
 	syncPlaybackCamera();
+	syncCameraUI();
 	redraw();
 	if (ui && ui->playback)
 		ui->playback->redraw();
@@ -432,6 +524,145 @@ void AnimataWindow::expandLayerBounds(WorldBounds &bounds, Layer *layer)
 				matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
 		}
 	}
+
+	Skeleton *skeleton = layer->getSkeleton();
+	vector<Joint *> *joints = skeleton->getJoints();
+	for (vector<Joint *>::iterator j = joints->begin(); j < joints->end(); j++)
+	{
+		float x = (*j)->x;
+		float y = (*j)->y;
+		expandBounds(bounds,
+			matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+			matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+	}
+}
+
+void AnimataWindow::expandLayerSelectionBounds(WorldBounds &bounds, Layer *layer)
+{
+	if (!layer)
+		return;
+
+	Matrix *matrix = layer->getTransformationMatrix();
+	Mesh *mesh = layer->getMesh();
+	vector<Vertex *> *vertices = mesh->getVertices();
+	for (vector<Vertex *>::iterator v = vertices->begin(); v < vertices->end(); v++)
+	{
+		if (!(*v)->selected)
+			continue;
+
+		float x = (*v)->coord.x;
+		float y = (*v)->coord.y;
+		expandBounds(bounds,
+			matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+			matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+	}
+
+	vector<MeshEdge *> *edges = mesh->getEdges();
+	for (vector<MeshEdge *>::iterator e = edges->begin(); e < edges->end(); e++)
+	{
+		if (!(*e)->selected)
+			continue;
+		for (int i = 0; i < 2; i++)
+		{
+			float x = (*e)->v[i]->coord.x;
+			float y = (*e)->v[i]->coord.y;
+			expandBounds(bounds,
+				matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+				matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+		}
+	}
+
+	vector<Face *> *faces = mesh->getFaces();
+	for (vector<Face *>::iterator f = faces->begin(); f < faces->end(); f++)
+	{
+		if (!(*f)->selected)
+			continue;
+		for (int i = 0; i < 3; i++)
+		{
+			float x = (*f)->v[i]->coord.x;
+			float y = (*f)->v[i]->coord.y;
+			expandBounds(bounds,
+				matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+				matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+		}
+	}
+
+	Texture *texture = mesh->getAttachedTexture();
+	if (texture && texture == selectedTexture)
+	{
+		float sx = texture->getWidth() * texture->getScale();
+		float sy = texture->getHeight() * texture->getScale();
+		float corners[4][2] = {
+			{ texture->x, texture->y },
+			{ texture->x + sx, texture->y },
+			{ texture->x + sx, texture->y + sy },
+			{ texture->x, texture->y + sy }
+		};
+		for (int i = 0; i < 4; i++)
+		{
+			float x = corners[i][0];
+			float y = corners[i][1];
+			expandBounds(bounds,
+				matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+				matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+		}
+	}
+
+	Skeleton *skeleton = layer->getSkeleton();
+	vector<Joint *> *joints = skeleton->getJoints();
+	for (vector<Joint *>::iterator j = joints->begin(); j < joints->end(); j++)
+	{
+		if (!(*j)->selected)
+			continue;
+		float x = (*j)->x;
+		float y = (*j)->y;
+		expandBounds(bounds,
+			matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+			matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+	}
+
+	vector<Bone *> *bones = skeleton->getBones();
+	for (vector<Bone *>::iterator b = bones->begin(); b < bones->end(); b++)
+	{
+		if (!(*b)->selected)
+			continue;
+		Joint *boneJoints[2] = { (*b)->j0, (*b)->j1 };
+		for (int i = 0; i < 2; i++)
+		{
+			float x = boneJoints[i]->x;
+			float y = boneJoints[i]->y;
+			expandBounds(bounds,
+				matrix->f[0] * x + matrix->f[4] * y + matrix->f[12],
+				matrix->f[1] * x + matrix->f[5] * y + matrix->f[13]);
+		}
+	}
+}
+
+bool AnimataWindow::getSelectionBounds(float &minX, float &minY,
+	float &maxX, float &maxY)
+{
+	WorldBounds bounds;
+	bounds.valid = false;
+
+	lock();
+	if (rootLayer)
+		rootLayer->calcTransformationMatrix();
+	if (allLayers)
+	{
+		vector<Layer *>::iterator l = allLayers->begin();
+		for (; l < allLayers->end(); l++)
+			expandLayerSelectionBounds(bounds, *l);
+	}
+	unlock();
+
+	if (!bounds.valid)
+		return false;
+
+	minX = bounds.minX;
+	minY = bounds.minY;
+	maxX = bounds.maxX;
+	maxY = bounds.maxY;
+	return true;
 }
 
 bool AnimataWindow::getWorldBounds(float &minX, float &minY,
@@ -816,7 +1047,7 @@ void AnimataWindow::loadScene(const char *filename)
 	if (state.camera.saved)
 		applyCameraState(state.camera);
 	else
-		centerCameraOnOutput();
+		frameLegacySceneCamera();
 	refreshSceneUI();
 	clearHistory();
 }
@@ -1433,7 +1664,7 @@ bool AnimataWindow::restoreHistorySnapshot(const std::string &snapshot)
 	if (state.camera.saved)
 		applyCameraState(state.camera);
 	else
-		centerCameraOnOutput();
+		frameLegacySceneCamera();
 	if (ui)
 	{
 		ui->playback->redraw();
@@ -2570,6 +2801,14 @@ int AnimataWindow::handle(int event)
 					deleteSelectedElements();
 					return 1;
 				}
+				if(!Fl::event_command() && (key == 'f' || key == 'F'))
+				{
+					if (Fl::event_state(FL_SHIFT))
+						frameAll();
+					else
+						frameSelected();
+					return 1;
+				}
 				if((Fl::event_state(FL_ALT) && (key == 'p' || key == 'P')) ||
 					(Fl::event_command() && (key == FL_Enter || key == FL_KP_Enter)))
 				{
@@ -2651,6 +2890,7 @@ void AnimataWindow::setJointPrefsFromUI(enum ANIMATA_PREFERENCES prefParam, void
 			}
 		}
 	}
+
 }
 
 /**
