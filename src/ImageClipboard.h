@@ -8,6 +8,7 @@ namespace Animata
 {
 
 std::vector<std::string> getClipboardImagePaths(const char *sceneFilename);
+std::vector<std::string> getDroppedImagePaths(const char *sceneFilename);
 
 }
 

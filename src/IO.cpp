@@ -265,7 +265,8 @@ void IO::saveMesh(TiXmlElement *parent, Mesh *m)
 /**
  * Creates the object of the layer's texture.
  **/
-void IO::saveTexture(TiXmlElement *parent, Texture *t, bool absoluteTexturePaths)
+void IO::saveTexture(TiXmlElement *parent, Texture *t, bool absoluteTexturePaths,
+	const std::map<std::string, std::string> *textureLocations)
 {
 	if (t == NULL)
 		return;
@@ -281,12 +282,22 @@ void IO::saveTexture(TiXmlElement *parent, Texture *t, bool absoluteTexturePaths
 		}
 		else
 		{
-			char filepathCopy[PATH_MAX+1];
-			strncpy(filepathCopy, textureFilename, PATH_MAX);
-			filepathCopy[PATH_MAX] = 0;
-			const char *filename = basename(filepathCopy);
-			if (filename)
-				texture->SetAttribute("location", filename);
+			std::map<std::string, std::string>::const_iterator location =
+				textureLocations ? textureLocations->find(textureFilename) :
+				std::map<std::string, std::string>::const_iterator();
+			if (textureLocations && location != textureLocations->end())
+			{
+				texture->SetAttribute("location", location->second.c_str());
+			}
+			else
+			{
+				char filepathCopy[PATH_MAX+1];
+				strncpy(filepathCopy, textureFilename, PATH_MAX);
+				filepathCopy[PATH_MAX] = 0;
+				const char *filename = basename(filepathCopy);
+				if (filename)
+					texture->SetAttribute("location", filename);
+			}
 		}
 	}
 
@@ -300,7 +311,8 @@ void IO::saveTexture(TiXmlElement *parent, Texture *t, bool absoluteTexturePaths
 /**
  * Creates the object of one layer in the XML structure.
  **/
-void IO::saveLayer(TiXmlElement *parent, Layer *layer, bool absoluteTexturePaths)
+void IO::saveLayer(TiXmlElement *parent, Layer *layer, bool absoluteTexturePaths,
+	const std::map<std::string, std::string> *textureLocations)
 {
 	TiXmlElement *layerXML = new TiXmlElement("layer");
 	layerXML->SetAttribute("name", layer->getName());
@@ -313,7 +325,7 @@ void IO::saveLayer(TiXmlElement *parent, Layer *layer, bool absoluteTexturePaths
 
 	Mesh *m = layer->getMesh();
 	Texture *t = m->getAttachedTexture();
-	saveTexture(layerXML, t, absoluteTexturePaths);
+	saveTexture(layerXML, t, absoluteTexturePaths, textureLocations);
 	saveMesh(layerXML, m);
 
 	Skeleton *s = layer->getSkeleton();
@@ -324,19 +336,21 @@ void IO::saveLayer(TiXmlElement *parent, Layer *layer, bool absoluteTexturePaths
 	vector<Layer *> *sublayers = layer->getLayers();
 	if (!(sublayers->empty()))
 	{
-		saveLayers(layerXML, sublayers, absoluteTexturePaths);
+		saveLayers(layerXML, sublayers, absoluteTexturePaths, textureLocations);
 	}
 }
 
 /**
  * Creates the objects of layers in the XML structure.
  **/
-void IO::saveLayers(TiXmlElement *parent, vector<Layer *> *layers, bool absoluteTexturePaths)
+void IO::saveLayers(TiXmlElement *parent, vector<Layer *> *layers,
+	bool absoluteTexturePaths,
+	const std::map<std::string, std::string> *textureLocations)
 {
 	vector<Layer *>::iterator l = layers->begin();
 	for (; l < layers->end(); l++)
 	{
-		saveLayer(parent, (*l), absoluteTexturePaths);
+		saveLayer(parent, (*l), absoluteTexturePaths, textureLocations);
 	}
 }
 
@@ -424,7 +438,8 @@ void IO::saveCameraPresets(TiXmlElement *parent, const SceneDocumentState *state
 }
 
 void IO::buildDocument(TiXmlDocument *doc, Layer *rootLayer,
-	const SceneDocumentState *state, bool absoluteTexturePaths)
+	const SceneDocumentState *state, bool absoluteTexturePaths,
+	const std::map<std::string, std::string> *textureLocations)
 {
 	TiXmlDeclaration *decl = new TiXmlDeclaration("1.0", "", "");
 	doc->LinkEndChild(decl);
@@ -442,7 +457,7 @@ void IO::buildDocument(TiXmlDocument *doc, Layer *rootLayer,
 	saveCameraPresets(animata, state);
 
 	if (rootLayer)
-		saveLayer(animata, rootLayer, absoluteTexturePaths);
+		saveLayer(animata, rootLayer, absoluteTexturePaths, textureLocations);
 }
 
 /**
@@ -451,10 +466,11 @@ void IO::buildDocument(TiXmlDocument *doc, Layer *rootLayer,
  * \param rootLayer pointer to the main vector of layers
  **/
 void IO::save(const char *filename, Layer *rootLayer,
-	const SceneDocumentState *state /* = NULL */)
+	const SceneDocumentState *state /* = NULL */,
+	const std::map<std::string, std::string> *textureLocations /* = NULL */)
 {
 	TiXmlDocument doc;
-	buildDocument(&doc, rootLayer, state, false);
+	buildDocument(&doc, rootLayer, state, false, textureLocations);
 	doc.SaveFile(filename);
 }
 
@@ -463,7 +479,7 @@ std::string IO::saveToString(Layer *rootLayer,
 	bool absoluteTexturePaths /* = false */)
 {
 	TiXmlDocument doc;
-	buildDocument(&doc, rootLayer, state, absoluteTexturePaths);
+	buildDocument(&doc, rootLayer, state, absoluteTexturePaths, NULL);
 
 	TiXmlPrinter printer;
 	printer.SetStreamPrinting();

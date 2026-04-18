@@ -24,6 +24,7 @@
 #ifndef __IO_H__
 #define __IO_H__
 
+#include <map>
 #include <vector>
 #include <string>
 #include "tinyxml.h"
@@ -72,9 +73,13 @@ struct SceneDocumentState
 class IO
 {
 	private:
-		void saveLayer(TiXmlElement *parent, Layer *layer, bool absoluteTexturePaths);
-		void saveLayers(TiXmlElement *parent, vector<Layer *> *layers, bool absoluteTexturePaths);
-		void saveTexture(TiXmlElement *parent, Texture *t, bool absoluteTexturePaths);
+		void saveLayer(TiXmlElement *parent, Layer *layer, bool absoluteTexturePaths,
+			const std::map<std::string, std::string> *textureLocations);
+		void saveLayers(TiXmlElement *parent, vector<Layer *> *layers,
+			bool absoluteTexturePaths,
+			const std::map<std::string, std::string> *textureLocations);
+		void saveTexture(TiXmlElement *parent, Texture *t, bool absoluteTexturePaths,
+			const std::map<std::string, std::string> *textureLocations);
 		void saveMesh(TiXmlElement *parent, Mesh *m);
 		void saveEdges(TiXmlElement *parent, vector<MeshEdge *> *edges,
 				vector<Vertex *> *vertices);
@@ -88,7 +93,8 @@ class IO
 			void saveCamera(TiXmlElement *parent, const SceneDocumentState *state);
 			void saveCameraPresets(TiXmlElement *parent, const SceneDocumentState *state);
 			void buildDocument(TiXmlDocument *doc, Layer *rootLayer,
-				const SceneDocumentState *state, bool absoluteTexturePaths);
+				const SceneDocumentState *state, bool absoluteTexturePaths,
+				const std::map<std::string, std::string> *textureLocations = NULL);
 			void loadSettings(TiXmlNode *parent, SceneDocumentState *state);
 			void loadCurrentLayerPath(TiXmlNode *parent, SceneDocumentState *state);
 			void loadCamera(TiXmlNode *parent, SceneDocumentState *state);
@@ -107,7 +113,8 @@ class IO
 	public:
 		/// Saves scene specified by its root layer using the given filename.
 		void save(const char *filename, Layer *rootLayer,
-			const SceneDocumentState *state = NULL);
+			const SceneDocumentState *state = NULL,
+			const std::map<std::string, std::string> *textureLocations = NULL);
 
 		/// Loads scene.
 		Layer *load(const char *filename, SceneDocumentState *state = NULL);

@@ -62,15 +62,12 @@ NSString *unique_clipboard_image_path(const char *sceneFilename)
 	return [directory stringByAppendingPathComponent:@"pasted-image.png"];
 }
 
-}
-
-namespace Animata
-{
-
-std::vector<std::string> getClipboardImagePaths(const char *sceneFilename)
+std::vector<std::string> image_paths_from_pasteboard(NSPasteboard *pasteboard,
+	const char *sceneFilename)
 {
 	std::vector<std::string> paths;
-	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+	if (!pasteboard)
+		return paths;
 
 	NSArray *urls = [pasteboard readObjectsForClasses:@[[NSURL class]]
 		options:@{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
@@ -111,6 +108,24 @@ std::vector<std::string> getClipboardImagePaths(const char *sceneFilename)
 		paths.push_back(std::string([path fileSystemRepresentation]));
 
 	return paths;
+}
+
+}
+
+namespace Animata
+{
+
+std::vector<std::string> getClipboardImagePaths(const char *sceneFilename)
+{
+	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+	return image_paths_from_pasteboard(pasteboard, sceneFilename);
+}
+
+std::vector<std::string> getDroppedImagePaths(const char *sceneFilename)
+{
+	NSPasteboard *pasteboard =
+		[NSPasteboard pasteboardWithName:NSPasteboardNameDrag];
+	return image_paths_from_pasteboard(pasteboard, sceneFilename);
 }
 
 }

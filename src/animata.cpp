@@ -26,8 +26,11 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <algorithm>
+#include <filesystem>
 #include <iterator>
 #include <map>
+#include <set>
+#include <system_error>
 
 #include "animata.h"
 #include "animataUI.h"
@@ -53,6 +56,21 @@ void set_int_input_value(Fl_Int_Input *input, int value)
 	char buffer[32];
 	snprintf(buffer, sizeof(buffer), "%d", value);
 	input->value(buffer);
+}
+
+bool is_safe_relative_asset_path(const std::filesystem::path &path)
+{
+	if (path.empty() || path.is_absolute())
+		return false;
+
+	for (std::filesystem::path::const_iterator part = path.begin();
+		part != path.end(); ++part)
+	{
+		if (*part == "..")
+			return false;
+	}
+
+	return true;
 }
 
 }
@@ -789,6 +807,72 @@ void AnimataWindow::deleteSelectedElements(void)
 {
 	beginHistoryGesture();
 
+	if (!pointedEdge && pointedFace)
+	{
+		pointedEdge = cMesh->getFaceEdgeNear(pointedFace, mouseX,
+			h() - mouseY, 8.f);
+		if (pointedEdge)
+			pointedFace = NULL;
+	}
+
+	bool hasSelectedElement = false;
+	vector<Vertex *> *vertices = cMesh->getVertices();
+	for (vector<Vertex *>::iterator i = vertices->begin();
+		i != vertices->end(); ++i)
+	{
+		if ((*i)->selected)
+		{
+			hasSelectedElement = true;
+			break;
+		}
+	}
+
+	vector<MeshEdge *> *edges = cMesh->getEdges();
+	for (vector<MeshEdge *>::iterator i = edges->begin();
+		!hasSelectedElement && i != edges->end(); ++i)
+	{
+		if ((*i)->selected)
+			hasSelectedElement = true;
+	}
+
+	vector<Face *> *faces = cMesh->getFaces();
+	for (vector<Face *>::iterator i = faces->begin();
+		!hasSelectedElement && i != faces->end(); ++i)
+	{
+		if ((*i)->selected)
+			hasSelectedElement = true;
+	}
+
+	vector<Bone *> *bones = cSkeleton->getBones();
+	for (vector<Bone *>::iterator i = bones->begin();
+		!hasSelectedElement && i != bones->end(); ++i)
+	{
+		if ((*i)->selected)
+			hasSelectedElement = true;
+	}
+
+	vector<Joint *> *joints = cSkeleton->getJoints();
+	for (vector<Joint *>::iterator i = joints->begin();
+		!hasSelectedElement && i != joints->end(); ++i)
+	{
+		if ((*i)->selected)
+			hasSelectedElement = true;
+	}
+
+	if (!hasSelectedElement)
+	{
+		if (pointedVertex)
+			pointedVertex->selected = true;
+		else if (pointedEdge)
+			pointedEdge->selected = true;
+		else if (pointedFace)
+			pointedFace->selected = true;
+		else if (pointedJoint)
+			pointedJoint->selected = true;
+		else if (pointedBone)
+			pointedBone->selected = true;
+	}
+
 	vector<Vertex *> *selectedVertices = cMesh->getSelectedVertices();
 	for (unsigned i = 0; i < selectedVertices->size(); i++)
 		cSkeleton->disattachSelectedVertex((*selectedVertices)[i]);
@@ -796,7 +880,6 @@ void AnimataWindow::deleteSelectedElements(void)
 
 	cMesh->deleteSelectedItems();
 
-	vector<Bone *> *bones = cSkeleton->getBones();
 	for (int i = (int)bones->size() - 1; i >= 0; i--)
 	{
 		Bone *bone = (*bones)[i];
@@ -808,7 +891,6 @@ void AnimataWindow::deleteSelectedElements(void)
 		bones->erase(bones->begin() + i);
 	}
 
-	vector<Joint *> *joints = cSkeleton->getJoints();
 	for (int i = (int)joints->size() - 1; i >= 0; i--)
 	{
 		Joint *joint = (*joints)[i];
@@ -996,10 +1078,162 @@ void AnimataWindow::deleteFromOSCJoints(Joint *joint)
 	unlock();
 }
 
-void AnimataWindow::saveScene(const char *filename)
+void AnimataWindow::collectTextureFiles(Layer *layer,
+	std::set<std::string> &textureFiles) const
+{
+	if (!layer)
+		return;
+
+	Mesh *mesh = layer->getMesh();
+	if (mesh)
+	{
+		Texture *texture = mesh->getAttachedTexture();
+		if (texture && texture->getFilename() && texture->getFilename()[0])
+			textureFiles.insert(texture->getFilename());
+	}
+
+	vector<Layer *> *sublayers = layer->getLayers();
+	if (!sublayers)
+		return;
+
+	for (vector<Layer *>::iterator i = sublayers->begin();
+		i != sublayers->end(); ++i)
+	{
+		collectTextureFiles(*i, textureFiles);
+	}
+}
+
+void AnimataWindow::consolidateAssetsForSave(const char *sceneFilename,
+	std::map<std::string, std::string> &textureLocations) const
+{
+	if (!sceneFilename || !sceneFilename[0])
+		return;
+
+	namespace fs = std::filesystem;
+	std::error_code ec;
+	fs::path scenePath = fs::absolute(fs::path(sceneFilename), ec);
+	if (ec)
+	{
+		ec.clear();
+		scenePath = fs::path(sceneFilename);
+	}
+
+	fs::path destinationDir = scenePath.parent_path();
+	if (destinationDir.empty())
+		destinationDir = fs::current_path(ec);
+
+	fs::path currentSceneDir = destinationDir;
+	if (filename[0])
+	{
+		fs::path currentScenePath = fs::absolute(fs::path(filename), ec);
+		if (!ec)
+			currentSceneDir = currentScenePath.parent_path();
+		ec.clear();
+	}
+
+	std::set<std::string> textureFiles;
+	collectTextureFiles(rootLayer, textureFiles);
+
+	std::map<std::string, std::string> destinationSources;
+	for (std::set<std::string>::const_iterator i = textureFiles.begin();
+		i != textureFiles.end(); ++i)
+	{
+		fs::path originalPath(*i);
+		fs::path sourcePath = originalPath.is_absolute() ?
+			originalPath : currentSceneDir / originalPath;
+		fs::path source = fs::absolute(sourcePath, ec);
+		if (ec)
+		{
+			ec.clear();
+			source = sourcePath;
+		}
+
+		fs::path relative = source.lexically_relative(currentSceneDir);
+		if (!is_safe_relative_asset_path(relative))
+			relative = source.filename();
+		if (relative.empty())
+			continue;
+
+		fs::path parent = relative.parent_path();
+		std::string stem = relative.stem().string();
+		std::string extension = relative.extension().string();
+		fs::path destination;
+		std::string destinationKey;
+		int suffix = 2;
+		for (;;)
+		{
+			destination = destinationDir / relative;
+			destinationKey = destination.lexically_normal().string();
+
+			bool collision = false;
+			std::map<std::string, std::string>::iterator existing =
+				destinationSources.find(destinationKey);
+			if (existing != destinationSources.end() &&
+				existing->second != source.string())
+			{
+				collision = true;
+			}
+
+			ec.clear();
+			if (!collision && fs::exists(destination, ec))
+			{
+				ec.clear();
+				if (!fs::equivalent(source, destination, ec))
+					collision = true;
+			}
+			ec.clear();
+
+			if (!collision)
+				break;
+
+			char suffixBuffer[32];
+			snprintf(suffixBuffer, sizeof(suffixBuffer), "_%d", suffix++);
+			relative = parent / (stem + suffixBuffer + extension);
+		}
+
+		bool copied = false;
+		ec.clear();
+		if (fs::equivalent(source, destination, ec))
+		{
+			copied = true;
+		}
+		else
+		{
+			ec.clear();
+			fs::create_directories(destination.parent_path(), ec);
+			if (!ec)
+			{
+				fs::copy_file(source, destination,
+					fs::copy_options::overwrite_existing, ec);
+				copied = !ec;
+			}
+		}
+
+		if (copied)
+		{
+			destinationSources[destinationKey] = source.string();
+			textureLocations[*i] = relative.generic_string();
+		}
+		else
+		{
+			fprintf(stderr, "error: could not copy texture asset '%s' to '%s': %s\n",
+				source.string().c_str(), destination.string().c_str(),
+				ec.message().c_str());
+			ec.clear();
+		}
+	}
+}
+
+void AnimataWindow::saveScene(const char *filename, bool consolidateAssets)
 {
 	SceneDocumentState state = buildDocumentState();
-	io->save(filename, rootLayer, &state);
+	std::map<std::string, std::string> textureLocations;
+
+	if (consolidateAssets)
+		consolidateAssetsForSave(filename, textureLocations);
+
+	io->save(filename, rootLayer, &state,
+		consolidateAssets ? &textureLocations : NULL);
 }
 
 void AnimataWindow::loadScene(const char *filename)
@@ -2284,6 +2518,13 @@ void AnimataWindow::handleLeftMousePress(void)
 
 	pointedEdge = cMesh->getPointedEdge();
 	pointedFace = cMesh->getPointedFace();
+	if (!pointedEdge && pointedFace)
+	{
+		pointedEdge = cMesh->getFaceEdgeNear(pointedFace, mouseX,
+			h() - mouseY, 8.f);
+		if (pointedEdge)
+			pointedFace = NULL;
+	}
 
 	pointedPrevJoint = pointedJoint;
 	pointedJoint = cSkeleton->getPointedJoint();
@@ -2756,6 +2997,7 @@ int AnimataWindow::handle(int event)
 			handleMouseDrag();
 			return 1;
 		case FL_PUSH:
+			take_focus();
 			if(Fl::event_button() == FL_LEFT_MOUSE)
 			{
 				handleLeftMousePress();

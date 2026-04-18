@@ -38,6 +38,8 @@
 
 #include <float.h>
 #include <pthread.h>
+#include <map>
+#include <set>
 #include <string>
 
 #include <FL/Fl.H>
@@ -271,6 +273,10 @@ class AnimataWindow : public Fl_Gl_Window
 		bool isLayerClipboardMode(void) const;
 		bool shouldTrackMouseGesture(void) const;
 		void normalizeOutputSize(int &width, int &height) const;
+		void collectTextureFiles(Layer *layer,
+			std::set<std::string> &textureFiles) const;
+		void consolidateAssetsForSave(const char *sceneFilename,
+			std::map<std::string, std::string> &textureLocations) const;
 
 		void drawScene(void);
 		void drawOutputGuide(void);
@@ -299,7 +305,7 @@ class AnimataWindow : public Fl_Gl_Window
 		void setFilename(const char *filename);
 
 		/// Saves scene under the specified filename.
-		void saveScene(const char *filename);
+		void saveScene(const char *filename, bool consolidateAssets = true);
 		/// Loads scene from the file specified by filename.
 		void loadScene(const char *filename);
 		/// Imports scene from the file specified by filename.

@@ -57,6 +57,22 @@ public:
   int handle(int event);
 };
 
+class ImageDropScroll : public Fl_Scroll {
+  AnimataUI *owner_;
+public:
+  ImageDropScroll(int X, int Y, int W, int H, const char *L = 0);
+  void owner(AnimataUI *owner);
+  int handle(int event);
+};
+
+class ImageDropPack : public Fl_Pack {
+  AnimataUI *owner_;
+public:
+  ImageDropPack(int X, int Y, int W, int H, const char *L = 0);
+  void owner(AnimataUI *owner);
+  int handle(int event);
+};
+
 class GravityDial : public Fl_Dial {
 public:
   GravityDial(int X, int Y, int W, int H, const char *L = 0);
@@ -116,11 +132,12 @@ private:
   void cb_Scale_i(Fl_Button*, long);
   static void cb_Scale(Fl_Button*, long);
 public:
-  Fl_Scroll *imageScrollArea;
-  Fl_Pack *imagePack;
+  ImageDropScroll *imageScrollArea;
+  ImageDropPack *imagePack;
   bool importImagePath(const char *filename, bool attach = true);
   bool importImageText(const char *text, bool attach = true);
   bool pasteImagesFromClipboard();
+  bool importDroppedImages();
   bool isImagePanelActive() const;
 private:
   void cb_Create_i(Fl_Button*, long);

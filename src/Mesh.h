@@ -134,6 +134,8 @@ class Mesh : public Drawable
 		inline vector<MeshEdge *> *getEdges(void) { return edges; }
 
 		vector<Vertex *>::iterator getSelectedVertex(Vertex **ppv = NULL);
+		MeshEdge *getFaceEdgeNear(Face *face, float x, float y,
+			float radius) const;
 
 		MeshEdge *addEdge(Vertex *v0, Vertex *v1);
 		void addFace(Vertex *v0, Vertex *v1, Vertex *v2);

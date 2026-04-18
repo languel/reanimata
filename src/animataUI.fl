@@ -196,9 +196,11 @@ settings.mode = (ANIMATA_MODES)(unsigned)v;
           }
           Fl_Scroll imageScrollArea {open
             xywh {135 535 710 106} box FLAT_BOX color 36 selection_color 36
+            class ImageDropScroll
           } {
             Fl_Pack imagePack {open
               xywh {140 540 700 80} type HORIZONTAL color 36 selection_color 36
+              class ImageDropPack
               code0 {o->spacing(10);}
             } {}
           }

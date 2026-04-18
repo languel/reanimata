@@ -68,6 +68,38 @@ static float vertexDistanceSquared(Vertex *a, Vertex *b)
 	return dx*dx + dy*dy;
 }
 
+static float pointSegmentDistanceSquared(float px, float py,
+	float x0, float y0, float x1, float y1)
+{
+	float dx = x1 - x0;
+	float dy = y1 - y0;
+	float lengthSquared = dx*dx + dy*dy;
+	if (lengthSquared <= 0.f)
+	{
+		float ox = px - x0;
+		float oy = py - y0;
+		return ox*ox + oy*oy;
+	}
+
+	float t = ((px - x0) * dx + (py - y0) * dy) / lengthSquared;
+	if (t < 0.f)
+		t = 0.f;
+	else if (t > 1.f)
+		t = 1.f;
+
+	float x = x0 + t * dx;
+	float y = y0 + t * dy;
+	float ox = px - x;
+	float oy = py - y;
+	return ox*ox + oy*oy;
+}
+
+static bool edgeUsesVertices(MeshEdge *edge, Vertex *v0, Vertex *v1)
+{
+	return edge && (((edge->v[0] == v0) && (edge->v[1] == v1)) ||
+		((edge->v[0] == v1) && (edge->v[1] == v0)));
+}
+
 static bool triangleWithinEdgeThreshold(Vertex *v0, Vertex *v1, Vertex *v2)
 {
 	if (!ui)
@@ -631,6 +663,40 @@ vector<Vertex *>::iterator Mesh::getSelectedVertex(Vertex **ppv /* = NULL */)
 		*ppv = selVertex;
 
 	return vertices->begin() + selected->name;
+}
+
+MeshEdge *Mesh::getFaceEdgeNear(Face *face, float x, float y,
+	float radius) const
+{
+	if (!face)
+		return NULL;
+
+	float radiusSquared = radius * radius;
+	MeshEdge *nearestEdge = NULL;
+	float nearestDistance = radiusSquared;
+
+	for (int side = 0; side < 3; side++)
+	{
+		Vertex *v0 = face->v[side];
+		Vertex *v1 = face->v[(side + 1) % 3];
+		float distance = pointSegmentDistanceSquared(x, y,
+			v0->view.x, v0->view.y, v1->view.x, v1->view.y);
+		if (distance > nearestDistance)
+			continue;
+
+		for (vector<MeshEdge *>::const_iterator i = edges->begin();
+			i != edges->end(); ++i)
+		{
+			if (edgeUsesVertices(*i, v0, v1))
+			{
+				nearestDistance = distance;
+				nearestEdge = *i;
+				break;
+			}
+		}
+	}
+
+	return nearestEdge;
 }
 
 /**

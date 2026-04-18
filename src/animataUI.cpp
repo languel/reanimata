@@ -117,6 +117,10 @@ std::string decode_file_url(std::string token) {
     decoded.push_back(token[i]);
   }
 
+  const std::string localhost = "localhost/";
+  if (decoded.compare(0, localhost.size(), localhost) == 0)
+    decoded.erase(0, localhost.size() - 1);
+
   return decoded;
 }
 
@@ -147,6 +151,35 @@ bool supported_image_path(const std::string &path) {
 
 }
 
+bool handle_image_drop_event(AnimataUI *owner, Fl_Widget &receiver, int event) {
+  switch (event) {
+    case FL_DND_ENTER:
+    case FL_DND_DRAG:
+      return true;
+
+    case FL_DND_RELEASE:
+      if (owner && owner->importDroppedImages())
+        return true;
+      if (owner && owner->importImageText(Fl::event_text(), true))
+        return true;
+      Fl::paste(receiver, 0);
+      return true;
+
+    case FL_PASTE:
+      return owner && owner->importImageText(Fl::event_text(), true);
+
+    case FL_SHORTCUT:
+      if (owner && Fl::event_command() &&
+        (Fl::event_key() == 'v' || Fl::event_key() == 'V')) {
+        owner->pasteImagesFromClipboard();
+        return true;
+      }
+      break;
+  }
+
+  return false;
+}
+
 ImageDropPanel::ImageDropPanel(int X, int Y, int W, int H, const char *L) :
   Fl_Group(X, Y, W, H, L),
   owner_(NULL)
@@ -158,32 +191,41 @@ void ImageDropPanel::owner(AnimataUI *owner) {
 }
 
 int ImageDropPanel::handle(int event) {
-  switch (event) {
-    case FL_DND_ENTER:
-    case FL_DND_DRAG:
-      return 1;
-
-    case FL_DND_RELEASE:
-      if (owner_ && owner_->importImageText(Fl::event_text(), true))
-        return 1;
-      Fl::paste(*this, 0);
-      return 1;
-
-    case FL_PASTE:
-      if (owner_ && owner_->importImageText(Fl::event_text(), true))
-        return 1;
-      return 0;
-
-    case FL_SHORTCUT:
-      if (owner_ && Fl::event_command() &&
-        (Fl::event_key() == 'v' || Fl::event_key() == 'V')) {
-        owner_->pasteImagesFromClipboard();
-        return 1;
-      }
-      break;
-  }
-
+  if (handle_image_drop_event(owner_, *this, event))
+    return 1;
   return Fl_Group::handle(event);
+}
+
+ImageDropScroll::ImageDropScroll(int X, int Y, int W, int H, const char *L) :
+  Fl_Scroll(X, Y, W, H, L),
+  owner_(NULL)
+{
+}
+
+void ImageDropScroll::owner(AnimataUI *owner) {
+  owner_ = owner;
+}
+
+int ImageDropScroll::handle(int event) {
+  if (handle_image_drop_event(owner_, *this, event))
+    return 1;
+  return Fl_Scroll::handle(event);
+}
+
+ImageDropPack::ImageDropPack(int X, int Y, int W, int H, const char *L) :
+  Fl_Pack(X, Y, W, H, L),
+  owner_(NULL)
+{
+}
+
+void ImageDropPack::owner(AnimataUI *owner) {
+  owner_ = owner;
+}
+
+int ImageDropPack::handle(int event) {
+  if (handle_image_drop_event(owner_, *this, event))
+    return 1;
+  return Fl_Pack::handle(event);
 }
 
 namespace {
@@ -960,11 +1002,13 @@ AnimataUI::AnimataUI() {
           o->resizable(NULL);
           imageButtons->end();
         } // Fl_Group* imageButtons
-        { imageScrollArea = new Fl_Scroll(135, 535, 710, 106);
+        { imageScrollArea = new ImageDropScroll(135, 535, 710, 106);
+          imageScrollArea->owner(this);
           imageScrollArea->box(FL_FLAT_BOX);
           imageScrollArea->color((Fl_Color)36);
           imageScrollArea->selection_color((Fl_Color)36);
-          { Fl_Pack* o = imagePack = new Fl_Pack(140, 540, 700, 80);
+          { ImageDropPack* o = imagePack = new ImageDropPack(140, 540, 700, 80);
+            imagePack->owner(this);
             imagePack->type(1);
             imagePack->color((Fl_Color)36);
             imagePack->selection_color((Fl_Color)36);
@@ -2302,6 +2346,17 @@ bool AnimataUI::pasteImagesFromClipboard() {
   if (imagePanel)
     Fl::paste(*imagePanel, 1);
   return true;
+}
+
+bool AnimataUI::importDroppedImages() {
+  bool imported = false;
+  std::vector<std::string> paths =
+    getDroppedImagePaths(editorBox ? editorBox->getFilename() : NULL);
+  for (std::vector<std::string>::const_iterator p = paths.begin();
+    p != paths.end(); p++)
+    imported = importImagePath(p->c_str(), true) || imported;
+
+  return imported;
 }
 
 bool AnimataUI::isImagePanelActive() const {
