@@ -261,7 +261,7 @@ if(APPLE)
     PROPERTIES
       OUTPUT_NAME Reanimata
       MACOSX_BUNDLE_BUNDLE_NAME Reanimata
-      MACOSX_BUNDLE_GUI_IDENTIFIER "org.reanimata.app"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.languel.reanimata"
       MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/Info.plist.in"
   )
 
@@ -275,7 +275,7 @@ if(APPLE)
   set_target_properties(
     animata
     PROPERTIES
-      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "org.reanimata.app"
+      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "io.github.languel.reanimata"
   )
 
   install(TARGETS animata BUNDLE DESTINATION .)
