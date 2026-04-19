@@ -2,7 +2,7 @@
 Reanimata
 =========
 
-Reanimata is a classroom-friendly fork of Animata for interactive 2D puppet
+Reanimata is an attempt to revive  <a href="https://code.google.com/archive/p/animata/">Animata</a> for interactive 2D puppet
 animation, live performance, and projection workflows.
 
 This fork keeps the original mesh, skeleton, and OSC workflow while adding a
