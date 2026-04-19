@@ -104,5 +104,5 @@ xattr -dr com.apple.quarantine /path/to/Reanimata.app
 License And Upstream
 --------------------
 
-Reanimata is based on Animata and remains under the same GPL licensing terms
+Reanimata is based on [Animata](https://web.archive.org/web/20220331080200/http://animata.kibu.hu/) and remains under the same GPL licensing terms
 included in `COPYING`.
