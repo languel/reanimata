@@ -24,7 +24,7 @@ Usage: scripts/release-macos.sh [options]
 
 Builds a macOS Release app bundle, packages Homebrew FLTK dependencies,
 re-signs the packaged bundle, optionally notarizes it with notarytool, staples
-the ticket, and writes a shareable zip.
+the ticket, and writes a shareable DMG with an Applications symlink.
 
 Options:
   --identity NAME         Codesign identity to use.
@@ -38,7 +38,7 @@ Options:
                           Default: release-package
   --output-dir DIR        Final artifact directory.
                           Default: dist/macos
-  --artifact-name NAME    Base artifact name, without .zip suffix.
+  --artifact-name NAME    Base artifact name, without .dmg suffix.
                           Default: Reanimata-<gitsha>-macos-<arch>
   --skip-build            Reuse an existing Release build directory.
   --skip-notarize         Produce a signed build without notarization.
@@ -163,6 +163,39 @@ create_zip() {
   ditto -c -k --sequesterRsrc --keepParent "${source_app}" "${zip_path}"
 }
 
+create_dmg() {
+  local source_app="$1"
+  local dmg_path="$2"
+  local dmg_root="${TMP_DIR}/dmg-root"
+
+  rm -rf "${dmg_root}"
+  mkdir -p "${dmg_root}"
+  ditto "${source_app}" "${dmg_root}/${APP_NAME}.app"
+  ln -s /Applications "${dmg_root}/Applications"
+
+  rm -f "${dmg_path}"
+  hdiutil create \
+    -volname "${APP_NAME}" \
+    -srcfolder "${dmg_root}" \
+    -ov \
+    -format UDZO \
+    "${dmg_path}"
+}
+
+sign_dmg() {
+  local dmg_path="$1"
+  local timestamp_flag
+
+  if (( SKIP_NOTARIZE )); then
+    timestamp_flag="--timestamp=none"
+  else
+    timestamp_flag="--timestamp"
+  fi
+
+  info "Signing DMG"
+  sign_path "${dmg_path}" "${timestamp_flag}"
+}
+
 submission_id_from_json() {
   local json_path="$1"
   /usr/bin/python3 - "$json_path" <<'PY'
@@ -182,8 +215,8 @@ if submission_id:
 PY
 }
 
-notarize_zip() {
-  local submission_zip="$1"
+notarize_artifact() {
+  local artifact_path="$1"
   local result_json="$2"
   local log_json="$3"
   local submit_status=0
@@ -191,9 +224,9 @@ notarize_zip() {
 
   [[ -n "${NOTARY_PROFILE}" ]] || die "Missing --notary-profile. Create one with xcrun notarytool store-credentials."
 
-  info "Submitting zip for notarization"
+  info "Submitting $(basename "${artifact_path}") for notarization"
   set +e
-  xcrun notarytool submit "${submission_zip}" \
+  xcrun notarytool submit "${artifact_path}" \
     --keychain-profile "${NOTARY_PROFILE}" \
     --wait \
     --timeout "${NOTARY_TIMEOUT}" \
@@ -270,11 +303,12 @@ require_command codesign
 require_command security
 require_command ditto
 require_command file
+require_command hdiutil
 require_command xcrun
 
 if (( SKIP_NOTARIZE == 0 )); then
-  xcrun notarytool --help >/dev/null 2>&1 || die "xcrun notarytool is unavailable in this Xcode installation."
-  xcrun stapler help >/dev/null 2>&1 || die "xcrun stapler is unavailable in this Xcode installation."
+  xcrun -f notarytool >/dev/null 2>&1 || die "xcrun notarytool is unavailable in this Xcode installation."
+  xcrun -f stapler >/dev/null 2>&1 || die "xcrun stapler is unavailable in this Xcode installation."
 fi
 
 if [[ -z "${IDENTITY}" ]]; then
@@ -295,17 +329,19 @@ APP_PATH="${STAGING_DIR}/${APP_NAME}.app"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/reanimata-release.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
-RESULT_JSON="${OUTPUT_DIR}/${ARTIFACT_BASE}-notary-result.json"
-LOG_JSON="${OUTPUT_DIR}/${ARTIFACT_BASE}-notary-log.json"
+APP_RESULT_JSON="${OUTPUT_DIR}/${ARTIFACT_BASE}-app-notary-result.json"
+APP_LOG_JSON="${OUTPUT_DIR}/${ARTIFACT_BASE}-app-notary-log.json"
+DMG_RESULT_JSON="${OUTPUT_DIR}/${ARTIFACT_BASE}-dmg-notary-result.json"
+DMG_LOG_JSON="${OUTPUT_DIR}/${ARTIFACT_BASE}-dmg-notary-log.json"
 FINAL_SUFFIX="signed"
 if (( SKIP_NOTARIZE == 0 )); then
   FINAL_SUFFIX="notarized"
 fi
-FINAL_ZIP="${OUTPUT_DIR}/${ARTIFACT_BASE}-${FINAL_SUFFIX}.zip"
+FINAL_DMG="${OUTPUT_DIR}/${ARTIFACT_BASE}-${FINAL_SUFFIX}.dmg"
 SUBMISSION_ZIP="${TMP_DIR}/${ARTIFACT_BASE}-submission.zip"
 
 mkdir -p "${OUTPUT_DIR}"
-rm -f "${RESULT_JSON}" "${LOG_JSON}" "${FINAL_ZIP}"
+rm -f "${APP_RESULT_JSON}" "${APP_LOG_JSON}" "${DMG_RESULT_JSON}" "${DMG_LOG_JSON}" "${FINAL_DMG}"
 
 if (( SKIP_BUILD == 0 )); then
   info "Configuring Xcode build directory"
@@ -324,7 +360,7 @@ sign_packaged_app "${APP_PATH}"
 
 if (( SKIP_NOTARIZE == 0 )); then
   create_zip "${APP_PATH}" "${SUBMISSION_ZIP}"
-  notarize_zip "${SUBMISSION_ZIP}" "${RESULT_JSON}" "${LOG_JSON}"
+  notarize_artifact "${SUBMISSION_ZIP}" "${APP_RESULT_JSON}" "${APP_LOG_JSON}"
 
   info "Stapling notarization ticket"
   xcrun stapler staple -v "${APP_PATH}"
@@ -334,13 +370,27 @@ if (( SKIP_NOTARIZE == 0 )); then
   spctl -a -t exec -vv "${APP_PATH}"
 fi
 
-info "Creating distributable zip"
-create_zip "${APP_PATH}" "${FINAL_ZIP}"
+info "Creating distributable DMG"
+create_dmg "${APP_PATH}" "${FINAL_DMG}"
+sign_dmg "${FINAL_DMG}"
+
+if (( SKIP_NOTARIZE == 0 )); then
+  notarize_artifact "${FINAL_DMG}" "${DMG_RESULT_JSON}" "${DMG_LOG_JSON}"
+
+  info "Stapling DMG notarization ticket"
+  xcrun stapler staple -v "${FINAL_DMG}"
+  xcrun stapler validate -v "${FINAL_DMG}"
+
+  info "Checking DMG Gatekeeper assessment"
+  spctl -a -t open --context context:primary-signature -vv "${FINAL_DMG}"
+fi
 
 info "Done"
 echo "App bundle: ${APP_PATH}"
-echo "Zip archive: ${FINAL_ZIP}"
+echo "DMG archive: ${FINAL_DMG}"
 if (( SKIP_NOTARIZE == 0 )); then
-  echo "Notary result: ${RESULT_JSON}"
-  echo "Notary log: ${LOG_JSON}"
+  echo "App notary result: ${APP_RESULT_JSON}"
+  echo "App notary log: ${APP_LOG_JSON}"
+  echo "DMG notary result: ${DMG_RESULT_JSON}"
+  echo "DMG notary log: ${DMG_LOG_JSON}"
 fi

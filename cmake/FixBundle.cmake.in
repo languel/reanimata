@@ -2,20 +2,29 @@ include(BundleUtilities)
 
 set(BU_CHMOD_BUNDLE_ITEMS ON)
 
-get_filename_component(
-  REANIMATA_APP
-  "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/Reanimata.app"
-  ABSOLUTE
-)
+if(NOT DEFINED REANIMATA_APP)
+  get_filename_component(
+    REANIMATA_APP
+    "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/Reanimata.app"
+    ABSOLUTE
+  )
+endif()
+
 set(REANIMATA_BUNDLE_SEARCH_DIRS "@ANIMATA_BUNDLE_SEARCH_DIRS@")
 
 fixup_bundle("${REANIMATA_APP}" "" "${REANIMATA_BUNDLE_SEARCH_DIRS}")
 
-execute_process(
-  COMMAND /usr/bin/codesign --force --deep --sign - --timestamp=none "${REANIMATA_APP}"
-  RESULT_VARIABLE REANIMATA_CODESIGN_RESULT
-)
+if(NOT DEFINED REANIMATA_SIGN_AD_HOC)
+  set(REANIMATA_SIGN_AD_HOC ON)
+endif()
 
-if(NOT REANIMATA_CODESIGN_RESULT EQUAL 0)
-  message(FATAL_ERROR "codesign failed for ${REANIMATA_APP}")
+if(REANIMATA_SIGN_AD_HOC)
+  execute_process(
+    COMMAND /usr/bin/codesign --force --deep --sign - --timestamp=none "${REANIMATA_APP}"
+    RESULT_VARIABLE REANIMATA_CODESIGN_RESULT
+  )
+
+  if(NOT REANIMATA_CODESIGN_RESULT EQUAL 0)
+    message(FATAL_ERROR "codesign failed for ${REANIMATA_APP}")
+  endif()
 endif()

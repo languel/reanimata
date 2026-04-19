@@ -278,6 +278,18 @@ if(APPLE)
       XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "io.github.languel.reanimata"
   )
 
+  add_custom_command(
+    TARGET animata
+    POST_BUILD
+    COMMAND
+      "${CMAKE_COMMAND}"
+      "-DREANIMATA_APP=$<TARGET_BUNDLE_DIR:animata>"
+      "-DREANIMATA_SIGN_AD_HOC=ON"
+      -P "${CMAKE_BINARY_DIR}/FixBundle.cmake"
+    COMMENT "Bundling FLTK dylibs into Reanimata.app"
+    VERBATIM
+  )
+
   install(TARGETS animata BUNDLE DESTINATION .)
 endif()
 
