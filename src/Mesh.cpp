@@ -252,6 +252,9 @@ void Mesh::addFace(Vertex *v0, Vertex *v1, Vertex *v2)
 	}
 
 	faces->push_back(new Face(v0, v1, v2));
+	addEdge(v0, v1);
+	addEdge(v1, v2);
+	addEdge(v2, v0);
 
 	/* if there's a texture attached add texture coordinates also */
 	if (attachedTexture)
@@ -699,6 +702,31 @@ MeshEdge *Mesh::getFaceEdgeNear(Face *face, float x, float y,
 	return nearestEdge;
 }
 
+void Mesh::deleteFacesUsingEdge(MeshEdge *edge)
+{
+	if (!edge)
+		return;
+
+	for (int i = (int)faces->size() - 1; i >= 0; i--)
+	{
+		Face *face = (*faces)[i];
+		bool usesEdge =
+			(face->v[0] == edge->v[0] && face->v[1] == edge->v[1]) ||
+			(face->v[1] == edge->v[0] && face->v[2] == edge->v[1]) ||
+			(face->v[2] == edge->v[0] && face->v[0] == edge->v[1]) ||
+			(face->v[0] == edge->v[1] && face->v[1] == edge->v[0]) ||
+			(face->v[1] == edge->v[1] && face->v[2] == edge->v[0]) ||
+			(face->v[2] == edge->v[1] && face->v[0] == edge->v[0]);
+
+		if (usesEdge)
+		{
+			vector<Face *>::iterator faceIter = faces->begin() + i;
+			delete face;
+			faces->erase(faceIter);
+		}
+	}
+}
+
 /**
  * Deletes already selected vertices of the mesh.
  * If there are any faces belonging to this vertices, they gets also deleted.
@@ -801,6 +829,7 @@ void Mesh::deleteEdge(MeshEdge *e)
 		MeshEdge *edge = (*edges)[i];
 		if (edge == e)
 		{
+			deleteFacesUsingEdge(edge);
 			vector<MeshEdge *>::iterator edgeIter = edges->begin() + i;
 			delete edge;
 			edges->erase(edgeIter);
@@ -817,6 +846,7 @@ void Mesh::deleteSelectedEdges(void)
 		MeshEdge *edge = (*edges)[i];
 		if (edge->selected)
 		{
+			deleteFacesUsingEdge(edge);
 			vector<MeshEdge *>::iterator edgeIter = edges->begin() + i;
 			delete edge;
 			edges->erase(edgeIter);

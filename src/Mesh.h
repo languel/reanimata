@@ -73,6 +73,7 @@ class Mesh : public Drawable
 		int						*triangulatePointIndices;	///< helper array for triangulation point order
 
 		int getSelectedVerticesCount(void);
+		void deleteFacesUsingEdge(MeshEdge *edge);
 		void triangulateSelected(void);
 		void triangulateAll(void);
 

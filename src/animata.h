@@ -228,6 +228,9 @@ class AnimataWindow : public Fl_Gl_Window
 		int historyTransactionDepth;
 		bool restoringSnapshot;
 		bool mouseHistoryTransactionActive;
+		LayerPoseState simulationResetPose;
+		bool simulationResetPoseCaptured;
+		bool lastPlaySimulationState;
 
 		pthread_mutex_t mutex;
 
@@ -277,6 +280,7 @@ class AnimataWindow : public Fl_Gl_Window
 			std::set<std::string> &textureFiles) const;
 		void consolidateAssetsForSave(const char *sceneFilename,
 			std::map<std::string, std::string> &textureLocations) const;
+		void captureSimulationResetPoseIfNeeded(void);
 
 		void drawScene(void);
 		void drawOutputGuide(void);
@@ -315,6 +319,9 @@ class AnimataWindow : public Fl_Gl_Window
 		void cancelCurrentAction(void);
 		void toggleSimulation(void);
 		void toggleOutputFullscreen(void);
+		void resetSimulation(void);
+		void setCurrentLayerResetPose(void);
+		void resetCurrentLayerPose(void);
 		void deleteSelectedElements(void);
 
 		/// Initializes opengl parameters.

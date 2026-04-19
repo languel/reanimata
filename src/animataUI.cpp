@@ -720,6 +720,14 @@ void AnimataUI::cb_play(Fl_Light_Button* o, void* v) {
   ((AnimataUI*)(o->parent()->parent()->parent()->user_data()))->cb_play_i(o,v);
 }
 
+void AnimataUI::cb_resetSimulation_i(Fl_Button* o, void*) {
+  editorBox->resetSimulation();
+o->clear();
+}
+void AnimataUI::cb_resetSimulation(Fl_Button* o, void* v) {
+  ((AnimataUI*)(o->parent()->parent()->parent()->user_data()))->cb_resetSimulation_i(o,v);
+}
+
 void AnimataUI::cb_iteration_i(Fl_Value_Slider* o, void*) {
   settings.iteration = (int)(o->value());
 }
@@ -823,6 +831,22 @@ layers->redraw();
 }
 void AnimataUI::cb_Delete(Fl_Button* o, void* v) {
   ((AnimataUI*)(o->parent()->parent()->parent()->user_data()))->cb_Delete_i(o,v);
+}
+
+void AnimataUI::cb_setLayerPose_i(Fl_Button* o, void*) {
+  editorBox->setCurrentLayerResetPose();
+o->clear();
+}
+void AnimataUI::cb_setLayerPose(Fl_Button* o, void* v) {
+  ((AnimataUI*)(o->parent()->parent()->parent()->parent()->user_data()))->cb_setLayerPose_i(o,v);
+}
+
+void AnimataUI::cb_resetLayerPose_i(Fl_Button* o, void*) {
+  editorBox->resetCurrentLayerPose();
+o->clear();
+}
+void AnimataUI::cb_resetLayerPose(Fl_Button* o, void* v) {
+  ((AnimataUI*)(o->parent()->parent()->parent()->parent()->user_data()))->cb_resetLayerPose_i(o,v);
 }
 
 void AnimataUI::cb_layerName_i(Fl_Input* o, void*) {
@@ -1480,6 +1504,16 @@ AnimataUI::AnimataUI() {
           o->labelcolor(FL_BACKGROUND2_COLOR);
           o->callback((Fl_Callback*)cb_play);
         } // Fl_Light_Button* o
+        { Fl_Button* o = new Fl_Button(115, 535, 115, 20, "Reset Simulation");
+          o->tooltip("Restore the scene pose captured when simulation started.");
+          o->box(FL_BORDER_BOX);
+          o->down_box(FL_BORDER_BOX);
+          o->color((Fl_Color)30);
+          o->selection_color((Fl_Color)3);
+          o->labelsize(10);
+          o->labelcolor(FL_BACKGROUND2_COLOR);
+          o->callback((Fl_Callback*)cb_resetSimulation);
+        } // Fl_Button* o
         { Fl_Value_Slider* o = new Fl_Value_Slider(15, 625, 220, 17, "iteration");
           o->type(1);
           o->box(FL_BORDER_BOX);
@@ -1619,6 +1653,26 @@ AnimataUI::AnimataUI() {
             layerName->callback((Fl_Callback*)cb_layerName);
             layerName->when(FL_WHEN_RELEASE|FL_WHEN_ENTER_KEY_ALWAYS);
           } // Fl_Input* layerName
+          { Fl_Button* o = new Fl_Button(460, 560, 75, 20, "Set Pose");
+            o->tooltip("Store this layer's current joints, bones, and vertices as its reset pose.");
+            o->box(FL_BORDER_BOX);
+            o->down_box(FL_BORDER_BOX);
+            o->color((Fl_Color)30);
+            o->selection_color((Fl_Color)3);
+            o->labelsize(10);
+            o->labelcolor(FL_BACKGROUND2_COLOR);
+            o->callback((Fl_Callback*)cb_setLayerPose);
+          } // Fl_Button* o
+          { Fl_Button* o = new Fl_Button(540, 560, 85, 20, "Reset Pose");
+            o->tooltip("Restore this layer's stored reset pose.");
+            o->box(FL_BORDER_BOX);
+            o->down_box(FL_BORDER_BOX);
+            o->color((Fl_Color)30);
+            o->selection_color((Fl_Color)3);
+            o->labelsize(10);
+            o->labelcolor(FL_BACKGROUND2_COLOR);
+            o->callback((Fl_Callback*)cb_resetLayerPose);
+          } // Fl_Button* o
           { layerAlpha = new Fl_Value_Slider(195, 583, 249, 17, "Alpha: ");
             layerAlpha->type(1);
             layerAlpha->box(FL_BORDER_BOX);

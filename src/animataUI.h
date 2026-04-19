@@ -228,6 +228,8 @@ public:
 private:
   void cb_play_i(Fl_Light_Button*, void*);
   static void cb_play(Fl_Light_Button*, void*);
+  void cb_resetSimulation_i(Fl_Button*, void*);
+  static void cb_resetSimulation(Fl_Button*, void*);
   void cb_iteration_i(Fl_Value_Slider*, void*);
   static void cb_iteration(Fl_Value_Slider*, void*);
   void cb_gravity_i(Fl_Light_Button*, void*);
@@ -240,6 +242,10 @@ private:
   static void cb_Add1(Fl_Button*, void*);
   void cb_Delete_i(Fl_Button*, void*);
   static void cb_Delete(Fl_Button*, void*);
+  void cb_setLayerPose_i(Fl_Button*, void*);
+  static void cb_setLayerPose(Fl_Button*, void*);
+  void cb_resetLayerPose_i(Fl_Button*, void*);
+  static void cb_resetLayerPose(Fl_Button*, void*);
 public:
   Fl_Input *layerName;
 private:

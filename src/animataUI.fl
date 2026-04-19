@@ -467,6 +467,12 @@ o->clear();}
             callback {settings.playSimulation = o->value();}
             tooltip {(Space, Option+P, Cmd+Enter)} xywh {15 535 95 20} box BORDER_BOX down_box BORDER_BOX shortcut 0x20 value 1 color 30 labelsize 10 labelcolor 7
           }
+          Fl_Button {} {
+            label {Reset Simulation}
+            callback {editorBox->resetSimulation();
+o->clear();}
+            tooltip {Restore the scene pose captured when simulation started.} xywh {115 535 115 20} box BORDER_BOX down_box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7
+          }
           Fl_Value_Slider {} {
             label iteration
             callback {settings.iteration = (int)(o->value());}
@@ -594,6 +600,18 @@ if (n)
     n->label(o->value());
 }}
               xywh {195 560 250 20} box BORDER_BOX color 30 selection_color 30 labelsize 10 labelcolor 7 when 1 textsize 12 textcolor 22
+            }
+            Fl_Button {} {
+              label {Set Pose}
+              callback {editorBox->setCurrentLayerResetPose();
+o->clear();}
+              tooltip {Store this layer's current joints, bones, and vertices as its reset pose.} xywh {460 560 75 20} box BORDER_BOX down_box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7
+            }
+            Fl_Button {} {
+              label {Reset Pose}
+              callback {editorBox->resetCurrentLayerPose();
+o->clear();}
+              tooltip {Restore this layer's stored reset pose.} xywh {540 560 85 20} box BORDER_BOX down_box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7
             }
             Fl_Value_Slider layerAlpha {
               label {Alpha: }

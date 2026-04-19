@@ -137,6 +137,8 @@ AnimataWindow::AnimataWindow(int x, int y, int w, int h, const char* l) :
 	historyTransactionDepth = 0;
 	restoringSnapshot = false;
 	mouseHistoryTransactionActive = false;
+	simulationResetPoseCaptured = false;
+	lastPlaySimulationState = false;
 	filename[0] = 0;
 }
 
@@ -234,6 +236,9 @@ void AnimataWindow::clearSceneData(void)
 	dragging = false;
 	selectionDragging = false;
 	selectionDragToggle = false;
+	simulationResetPose = LayerPoseState();
+	simulationResetPoseCaptured = false;
+	lastPlaySimulationState = false;
 }
 
 void AnimataWindow::ensureSceneCollections(void)
@@ -792,6 +797,58 @@ void AnimataWindow::toggleSimulation(void)
 	ui->settings.playSimulation = ui->settings.playSimulation ? 0 : 1;
 	if (ui->playSimulationToggle)
 		ui->playSimulationToggle->value(ui->settings.playSimulation);
+	redraw();
+}
+
+void AnimataWindow::captureSimulationResetPoseIfNeeded(void)
+{
+	if (!rootLayer || simulationResetPoseCaptured)
+		return;
+
+	rootLayer->capturePoseState(simulationResetPose, true);
+	simulationResetPoseCaptured = true;
+}
+
+void AnimataWindow::resetSimulation(void)
+{
+	if (!rootLayer)
+		return;
+
+	beginHistoryGesture();
+
+	if (simulationResetPoseCaptured)
+		rootLayer->restorePoseState(simulationResetPose, true);
+	else
+		rootLayer->capturePoseState(simulationResetPose, true);
+
+	ui->settings.playSimulation = 0;
+	if (ui->playSimulationToggle)
+		ui->playSimulationToggle->value(0);
+	lastPlaySimulationState = false;
+	simulationResetPoseCaptured = false;
+	simulationResetPose = LayerPoseState();
+
+	endHistoryGesture();
+	redraw();
+}
+
+void AnimataWindow::setCurrentLayerResetPose(void)
+{
+	if (!cLayer)
+		return;
+
+	cLayer->setResetPose();
+	redraw();
+}
+
+void AnimataWindow::resetCurrentLayerPose(void)
+{
+	if (!cLayer || !cLayer->hasResetPose())
+		return;
+
+	beginHistoryGesture();
+	cLayer->resetToStoredPose();
+	endHistoryGesture();
 	redraw();
 }
 
@@ -1544,7 +1601,16 @@ void AnimataWindow::draw()
 
 	/* run the spring model simulation on all bones of the skeleton */
 	if (ui->settings.playSimulation == 1)
+	{
+		if (!lastPlaySimulationState)
+		{
+			simulationResetPose = LayerPoseState();
+			simulationResetPoseCaptured = false;
+		}
+		captureSimulationResetPoseIfNeeded();
 		rootLayer->simulate(ui->settings.iteration);
+	}
+	lastPlaySimulationState = ui->settings.playSimulation == 1;
 
 	drawScene();
 

@@ -33,6 +33,35 @@ using namespace std;
 namespace Animata
 {
 
+struct JointPoseState
+{
+	float x;
+	float y;
+};
+
+struct VertexPoseState
+{
+	float x;
+	float y;
+};
+
+struct BonePoseState
+{
+	float lengthMult;
+	float time;
+};
+
+struct LayerPoseState
+{
+	bool valid;
+	std::vector<JointPoseState> joints;
+	std::vector<VertexPoseState> vertices;
+	std::vector<BonePoseState> bones;
+	std::vector<LayerPoseState> sublayers;
+
+	LayerPoseState() : valid(false) {}
+};
+
 /**
  * Layer holding Skeleton and Mesh data
  **/
@@ -50,6 +79,8 @@ class Layer
 		float alpha;					///< layer alpha
 		float scale;					///< layer scale
 		bool visible;					///< visibility on/off
+
+		LayerPoseState resetPose;
 
 		/** Counts the created layers so far.
 		 *  Used for automatic naming of layers */
@@ -82,6 +113,11 @@ class Layer
 		void drawWithoutRecursion(int mode);
 
 		void simulate(int times = 1);
+		void capturePoseState(LayerPoseState &state, bool recursive = true) const;
+		bool restorePoseState(const LayerPoseState &state, bool recursive = true);
+		void setResetPose(void);
+		bool resetToStoredPose(void);
+		bool hasResetPose(void) const;
 
 		/// makes a new layer
 		Layer *makeLayer();
@@ -172,4 +208,3 @@ class Layer
 } /* namespace Animata */
 
 #endif
-

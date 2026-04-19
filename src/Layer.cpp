@@ -261,6 +261,109 @@ void Layer::simulate(int times)
 		(*l)->simulate(times);
 }
 
+void Layer::capturePoseState(LayerPoseState &state, bool recursive) const
+{
+	state.valid = true;
+	state.joints.clear();
+	state.vertices.clear();
+	state.bones.clear();
+	state.sublayers.clear();
+
+	vector<Joint *> *joints = skeleton->getJoints();
+	for (vector<Joint *>::iterator j = joints->begin(); j != joints->end(); ++j)
+	{
+		JointPoseState pose;
+		pose.x = (*j)->x;
+		pose.y = (*j)->y;
+		state.joints.push_back(pose);
+	}
+
+	vector<Vertex *> *vertices = mesh->getVertices();
+	for (vector<Vertex *>::iterator v = vertices->begin();
+		v != vertices->end(); ++v)
+	{
+		VertexPoseState pose;
+		pose.x = (*v)->coord.x;
+		pose.y = (*v)->coord.y;
+		state.vertices.push_back(pose);
+	}
+
+	vector<Bone *> *bones = skeleton->getBones();
+	for (vector<Bone *>::iterator b = bones->begin(); b != bones->end(); ++b)
+	{
+		BonePoseState pose;
+		pose.lengthMult = (*b)->getLengthMult();
+		pose.time = (*b)->getTime();
+		state.bones.push_back(pose);
+	}
+
+	if (!recursive)
+		return;
+
+	for (vector<Layer *>::iterator l = layers->begin(); l != layers->end(); ++l)
+	{
+		LayerPoseState childState;
+		(*l)->capturePoseState(childState, true);
+		state.sublayers.push_back(childState);
+	}
+}
+
+bool Layer::restorePoseState(const LayerPoseState &state, bool recursive)
+{
+	if (!state.valid)
+		return false;
+
+	vector<Joint *> *joints = skeleton->getJoints();
+	unsigned jointCount = std::min(joints->size(), state.joints.size());
+	for (unsigned i = 0; i < jointCount; i++)
+	{
+		(*joints)[i]->x = state.joints[i].x;
+		(*joints)[i]->y = state.joints[i].y;
+		(*joints)[i]->dragged = false;
+	}
+
+	vector<Vertex *> *vertices = mesh->getVertices();
+	unsigned vertexCount = std::min(vertices->size(), state.vertices.size());
+	for (unsigned i = 0; i < vertexCount; i++)
+	{
+		(*vertices)[i]->coord.x = state.vertices[i].x;
+		(*vertices)[i]->coord.y = state.vertices[i].y;
+	}
+
+	vector<Bone *> *bones = skeleton->getBones();
+	unsigned boneCount = std::min(bones->size(), state.bones.size());
+	for (unsigned i = 0; i < boneCount; i++)
+	{
+		(*bones)[i]->setLengthMult(state.bones[i].lengthMult);
+		(*bones)[i]->setTime(state.bones[i].time);
+		(*bones)[i]->release();
+	}
+
+	if (!recursive)
+		return true;
+
+	unsigned layerCount = std::min(layers->size(), state.sublayers.size());
+	for (unsigned i = 0; i < layerCount; i++)
+		(*layers)[i]->restorePoseState(state.sublayers[i], true);
+
+	return true;
+}
+
+void Layer::setResetPose(void)
+{
+	capturePoseState(resetPose, false);
+}
+
+bool Layer::resetToStoredPose(void)
+{
+	return restorePoseState(resetPose, false);
+}
+
+bool Layer::hasResetPose(void) const
+{
+	return resetPose.valid;
+}
+
 /**
  * Calculates the transformation matrix by traversing backwards the layer tree
  * and right multiplying its transformation matrices to the current matrix.
