@@ -2,12 +2,12 @@
 Reanimata
 =========
 
-Reanimata is an attempt to revive  <a href="https://code.google.com/archive/p/animata/">Animata</a> for interactive 2D puppet
-animation, live performance, and projection workflows.
+Reanimata is an attempt to revive the  interactive 2D puppet
+animation and live performance [Animata](https://code.google.com/archive/p/animata/), which I remember fondly. 
 
 This fork keeps the original mesh, skeleton, and OSC workflow while adding a
 modern Apple Silicon CMake build, Syphon output, configurable output sizing,
-undo/redo, internal copy/paste, and better macOS packaging.
+undo/redo, internal copy/paste, and better macOS packaging. The initial release is a feasibility study meant for private and internal use.
 
 Highlights
 ----------
