@@ -144,10 +144,14 @@ private:
   static void cb_Create(Fl_Button*, long);
   void cb_Triangulate_i(Fl_Button*, void*);
   static void cb_Triangulate(Fl_Button*, void*);
+  void cb_AutoMesh_i(Fl_Button*, void*);
+  static void cb_AutoMesh(Fl_Button*, void*);
   void cb_Texturize_i(Fl_Button*, long);
   static void cb_Texturize(Fl_Button*, long);
   void cb_threshold_i(Fl_Value_Slider*, void*);
   static void cb_threshold(Fl_Value_Slider*, void*);
+  void cb_autoMeshDensity_i(Fl_Value_Slider*, void*);
+  static void cb_autoMeshDensity(Fl_Value_Slider*, void*);
 public:
   Fl_Tabs *skeletonPrefTabs;
   Fl_Group *jointPrefs;

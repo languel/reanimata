@@ -127,6 +127,11 @@ int Texture::getTexelAlpha(float x, float y)
 		return data[((int)x + ((int)y)*width)*4 + 3];
 }
 
+int Texture::getAlpha(float x, float y)
+{
+	return getTexelAlpha(x, y);
+}
+
 /**
  * Approximation of the triangle alpha by recursively subdividing the triangle
  * and summing the alpha of the centroids
@@ -258,4 +263,3 @@ void Texture::draw(int mouseOver)
 	glEnd();
 */
 }
-

@@ -132,6 +132,7 @@ class AnimataSettings
 		int syphonEnabled; /**< whether Syphon output publishing is enabled */
 
 		int triangulateAlphaThreshold; /**< triangulation edge length and alpha threshold */
+		int autoMeshDensity; /**< density of generated auto mesh vertices */
 
 		AnimataSettings();
 };
@@ -329,6 +330,7 @@ class AnimataWindow : public Fl_Gl_Window
 
 		void draw(void);
 		void triangulate(void);
+		void autoMesh(void);
 
 		void attachVertices(void);
 		void autoWeightVertices(void);

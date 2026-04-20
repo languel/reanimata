@@ -537,6 +537,14 @@ void AnimataUI::cb_Triangulate(Fl_Button* o, void* v) {
   ((AnimataUI*)(o->parent()->parent()->parent()->user_data()))->cb_Triangulate_i(o,v);
 }
 
+void AnimataUI::cb_AutoMesh_i(Fl_Button* o, void*) {
+  editorBox->autoMesh();
+o->clear();
+}
+void AnimataUI::cb_AutoMesh(Fl_Button* o, void* v) {
+  ((AnimataUI*)(o->parent()->parent()->parent()->user_data()))->cb_AutoMesh_i(o,v);
+}
+
 void AnimataUI::cb_Texturize_i(Fl_Button* o, long) {
   Texture *texture = editorBox->getTextureManager()->getActiveTexture();
 
@@ -558,6 +566,13 @@ void AnimataUI::cb_threshold_i(Fl_Value_Slider* o, void*) {
 }
 void AnimataUI::cb_threshold(Fl_Value_Slider* o, void* v) {
   ((AnimataUI*)(o->parent()->parent()->parent()->user_data()))->cb_threshold_i(o,v);
+}
+
+void AnimataUI::cb_autoMeshDensity_i(Fl_Value_Slider* o, void*) {
+  settings.autoMeshDensity = (int)(o->value());
+}
+void AnimataUI::cb_autoMeshDensity(Fl_Value_Slider* o, void* v) {
+  ((AnimataUI*)(o->parent()->parent()->parent()->user_data()))->cb_autoMeshDensity_i(o,v);
 }
 
 void AnimataUI::cb_jointName_i(Fl_Input* o, void*) {
@@ -1106,6 +1121,19 @@ AnimataUI::AnimataUI() {
           o->callback((Fl_Callback*)cb_Triangulate);
           o->when(FL_WHEN_CHANGED);
         } // Fl_Button* o
+        { Fl_Button* o = new Fl_Button(110, 573, 90, 20, "Auto Mesh");
+          o->tooltip("(M) Create a texture-aware Delaunay mesh from the image alpha mask.");
+          o->type(1);
+          o->box(FL_BORDER_BOX);
+          o->down_box(FL_BORDER_BOX);
+          o->shortcut(0x6d);
+          o->color((Fl_Color)30);
+          o->selection_color((Fl_Color)3);
+          o->labelsize(10);
+          o->labelcolor(FL_BACKGROUND2_COLOR);
+          o->callback((Fl_Callback*)cb_AutoMesh);
+          o->when(FL_WHEN_CHANGED);
+        } // Fl_Button* o
         { Fl_Button* o = new Fl_Button(15, 573, 90, 20, "Texturize");
           o->tooltip("(X)");
           o->type(1);
@@ -1146,7 +1174,7 @@ AnimataUI::AnimataUI() {
           o->when(FL_WHEN_CHANGED);
         } // Fl_Button* o
         { Fl_Value_Slider* o = new Fl_Value_Slider(208, 556, 175, 17, "max edge");
-          o->tooltip("Maximum triangle edge length. Also used as alpha cutoff when an image texture is attached.");
+          o->tooltip("Manual triangulation maximum edge length. Also used as alpha cutoff when an image texture is attached.");
           o->type(1);
           o->box(FL_BORDER_BOX);
           o->color((Fl_Color)30);
@@ -1159,6 +1187,22 @@ AnimataUI::AnimataUI() {
           o->value(100);
           o->textcolor(7);
           o->callback((Fl_Callback*)cb_threshold);
+          o->align(FL_ALIGN_TOP_LEFT);
+        } // Fl_Value_Slider* o
+        { Fl_Value_Slider* o = new Fl_Value_Slider(208, 588, 175, 17, "density");
+          o->tooltip("Auto Mesh density. Higher values create more vertices.");
+          o->type(1);
+          o->box(FL_BORDER_BOX);
+          o->color((Fl_Color)30);
+          o->selection_color((Fl_Color)3);
+          o->labelsize(10);
+          o->labelcolor(FL_BACKGROUND2_COLOR);
+          o->minimum(1);
+          o->maximum(100);
+          o->step(1);
+          o->value(65);
+          o->textcolor(7);
+          o->callback((Fl_Callback*)cb_autoMeshDensity);
           o->align(FL_ALIGN_TOP_LEFT);
         } // Fl_Value_Slider* o
         o->resizable(NULL);

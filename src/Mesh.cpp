@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <iostream>
 #include <algorithm>
+#include <math.h>
 
 #include "animata.h"
 #include "animataUI.h"
@@ -47,6 +48,12 @@ struct TriangulationPoint
 	float y;
 };
 
+struct AutoMeshPoint
+{
+	float x;
+	float y;
+};
+
 static bool triangulationPointSortPredicate(const TriangulationPoint &a,
 		const TriangulationPoint &b)
 {
@@ -59,6 +66,16 @@ static bool triangulationPointSortPredicate(const TriangulationPoint &a,
 	if (a.y > b.y)
 		return false;
 	return a.index < b.index;
+}
+
+static bool autoMeshPointSortPredicate(const AutoMeshPoint &a,
+		const AutoMeshPoint &b)
+{
+	if (a.x < b.x)
+		return true;
+	if (a.x > b.x)
+		return false;
+	return a.y < b.y;
 }
 
 static float vertexDistanceSquared(Vertex *a, Vertex *b)
@@ -128,6 +145,176 @@ static int triangulateAlphaThreshold(void)
 	return threshold;
 }
 
+static float autoMeshHashNoise(int x, int y, int salt)
+{
+	unsigned int n = (unsigned int)x * 374761393u +
+		(unsigned int)y * 668265263u + (unsigned int)salt * 2246822519u;
+	n = (n ^ (n >> 13u)) * 1274126177u;
+	n = n ^ (n >> 16u);
+	return (float)(n & 0xffffu) / 65535.0f;
+}
+
+static bool autoMeshPointInside(Texture *texture, int x, int y, int threshold)
+{
+	return texture->getAlpha((float)x, (float)y) >= threshold;
+}
+
+static bool autoMeshMaskInside(const vector<unsigned char> &mask,
+	int width, int height, int x, int y)
+{
+	if (x < 0 || x >= width || y < 0 || y >= height)
+		return false;
+	return mask[x + y * width] != 0;
+}
+
+static bool appendAutoMeshPoint(vector<AutoMeshPoint> &points,
+	float x, float y, float minDistance)
+{
+	float minDistanceSquared = minDistance * minDistance;
+	for (unsigned i = 0; i < points.size(); i++)
+	{
+		float dx = points[i].x - x;
+		float dy = points[i].y - y;
+		if (dx*dx + dy*dy < minDistanceSquared)
+			return false;
+	}
+
+	AutoMeshPoint point;
+	point.x = x;
+	point.y = y;
+	points.push_back(point);
+	return true;
+}
+
+static void addAutoMeshHorizontalCrossings(const vector<unsigned char> &mask,
+	int width, int height, vector<AutoMeshPoint> &points, int y,
+	float minDistance)
+{
+	bool wasInside = false;
+	for (int x = 0; x < width; x++)
+	{
+		bool inside = autoMeshMaskInside(mask, width, height, x, y);
+		if (inside != wasInside)
+			appendAutoMeshPoint(points, (float)x, (float)y, minDistance);
+		wasInside = inside;
+	}
+
+	if (wasInside)
+		appendAutoMeshPoint(points, (float)(width - 1), (float)y,
+			minDistance);
+}
+
+static void addAutoMeshVerticalCrossings(const vector<unsigned char> &mask,
+	int width, int height, vector<AutoMeshPoint> &points, int x,
+	float minDistance)
+{
+	bool wasInside = false;
+	for (int y = 0; y < height; y++)
+	{
+		bool inside = autoMeshMaskInside(mask, width, height, x, y);
+		if (inside != wasInside)
+			appendAutoMeshPoint(points, (float)x, (float)y, minDistance);
+		wasInside = inside;
+	}
+
+	if (wasInside)
+		appendAutoMeshPoint(points, (float)x, (float)(height - 1),
+			minDistance);
+}
+
+static void buildAutoMeshMask(Texture *texture, int threshold,
+	vector<unsigned char> &mask)
+{
+	int width = texture->width;
+	int height = texture->height;
+	mask.assign(width * height, 0);
+
+	for (int y = 0; y < height; y++)
+	{
+		for (int x = 0; x < width; x++)
+		{
+			if (autoMeshPointInside(texture, x, y, threshold))
+				mask[x + y * width] = 1;
+		}
+	}
+
+	vector<int> stack;
+	for (int x = 0; x < width; x++)
+	{
+		int top = x;
+		int bottom = x + (height - 1) * width;
+		if (mask[top] == 0)
+		{
+			mask[top] = 2;
+			stack.push_back(top);
+		}
+		if (mask[bottom] == 0)
+		{
+			mask[bottom] = 2;
+			stack.push_back(bottom);
+		}
+	}
+
+	for (int y = 0; y < height; y++)
+	{
+		int left = y * width;
+		int right = (width - 1) + y * width;
+		if (mask[left] == 0)
+		{
+			mask[left] = 2;
+			stack.push_back(left);
+		}
+		if (mask[right] == 0)
+		{
+			mask[right] = 2;
+			stack.push_back(right);
+		}
+	}
+
+	while (!stack.empty())
+	{
+		int index = stack.back();
+		stack.pop_back();
+		int x = index % width;
+		int y = index / width;
+
+		int neighbors[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+		for (int i = 0; i < 4; i++)
+		{
+			int nx = neighbors[i][0];
+			int ny = neighbors[i][1];
+			if (nx < 0 || nx >= width || ny < 0 || ny >= height)
+				continue;
+
+			int neighbor = nx + ny * width;
+			if (mask[neighbor] == 0)
+			{
+				mask[neighbor] = 2;
+				stack.push_back(neighbor);
+			}
+		}
+	}
+
+	for (unsigned i = 0; i < mask.size(); i++)
+		mask[i] = mask[i] == 2 ? 0 : 1;
+}
+
+static int autoMeshDensity(void)
+{
+	int density = ui ? ui->settings.autoMeshDensity : 65;
+	if (density < 1)
+		return 1;
+	if (density > 100)
+		return 100;
+	return density;
+}
+
+static float autoMeshSpacingForDensity(int density)
+{
+	float t = (float)(density - 1) / 99.0f;
+	return 160.0f - t * 140.0f;
+}
+
 void MeshEdge::move(float dx, float dy)
 {
 	v[0]->coord.x += dx;
@@ -152,6 +339,11 @@ Mesh::Mesh()
 
 	textureAlpha = 1.0f;
 	triangulatePointIndices = NULL;
+	autoMeshMaskX = 0.f;
+	autoMeshMaskY = 0.f;
+	autoMeshMaskScale = 1.f;
+	autoMeshMaskWidth = 0;
+	autoMeshMaskHeight = 0;
 }
 
 /**
@@ -274,6 +466,25 @@ void Mesh::clearFaces(void)
 	for (; f < faces->end(); f++)
 		delete *f;				// free faces from memory
 	faces->clear();				// clear all vector elements
+}
+
+void Mesh::clearGeometry(void)
+{
+	clearFaces();
+
+	vector<MeshEdge *>::iterator e = edges->begin();
+	for (; e < edges->end(); e++)
+		delete *e;
+	edges->clear();
+
+	vector<Vertex *>::iterator v = vertices->begin();
+	for (; v < vertices->end(); v++)
+		delete *v;
+	vertices->clear();
+
+	pVertex = NULL;
+	pEdge = NULL;
+	pFace = NULL;
 }
 
 /**
@@ -510,6 +721,152 @@ void Mesh::triangulate(void)
 		triangulateAll();
 	else if (p >= 3)
 		triangulateSelected();
+}
+
+bool Mesh::autoMesh(void)
+{
+	if (!attachedTexture)
+		return false;
+
+	Texture *texture = attachedTexture;
+	int alphaThreshold = triangulateAlphaThreshold();
+	if (alphaThreshold <= 0)
+		alphaThreshold = 1;
+
+	float scale = texture->getScale();
+	if (scale <= 0.f)
+		scale = 1.f;
+
+	buildAutoMeshMask(texture, alphaThreshold, autoMeshMask);
+	autoMeshMaskX = texture->x;
+	autoMeshMaskY = texture->y;
+	autoMeshMaskScale = scale;
+	autoMeshMaskWidth = texture->width;
+	autoMeshMaskHeight = texture->height;
+
+	float spacingPixels = autoMeshSpacingForDensity(autoMeshDensity());
+
+	int boundaryStep = (int)(spacingPixels * 0.5f);
+	if (boundaryStep < 3)
+		boundaryStep = 3;
+
+	vector<AutoMeshPoint> points;
+	float boundaryDistance = spacingPixels * 0.42f;
+	float interiorDistance = spacingPixels * 0.72f;
+
+	for (int y = 0; y < texture->height; y += boundaryStep)
+		addAutoMeshHorizontalCrossings(autoMeshMask, texture->width,
+			texture->height, points, y,
+			boundaryDistance);
+	if ((texture->height - 1) % boundaryStep != 0)
+		addAutoMeshHorizontalCrossings(autoMeshMask, texture->width,
+			texture->height, points, texture->height - 1, boundaryDistance);
+
+	for (int x = 0; x < texture->width; x += boundaryStep)
+		addAutoMeshVerticalCrossings(autoMeshMask, texture->width,
+			texture->height, points, x,
+			boundaryDistance);
+	if ((texture->width - 1) % boundaryStep != 0)
+		addAutoMeshVerticalCrossings(autoMeshMask, texture->width,
+			texture->height, points, texture->width - 1, boundaryDistance);
+
+	int cell = (int)spacingPixels;
+	if (cell < 4)
+		cell = 4;
+
+	for (int y = 0, gy = 0; y < texture->height; y += cell, gy++)
+	{
+		for (int x = 0, gx = 0; x < texture->width; x += cell, gx++)
+		{
+			float jitterX = (autoMeshHashNoise(gx, gy, 17) - 0.5f) * 0.65f;
+			float jitterY = (autoMeshHashNoise(gx, gy, 31) - 0.5f) * 0.65f;
+			int px = x + (int)((0.5f + jitterX) * (float)cell);
+			int py = y + (int)((0.5f + jitterY) * (float)cell);
+			if (px < 0)
+				px = 0;
+			else if (px >= texture->width)
+				px = texture->width - 1;
+			if (py < 0)
+				py = 0;
+			else if (py >= texture->height)
+				py = texture->height - 1;
+
+			if (autoMeshMaskInside(autoMeshMask, texture->width,
+				texture->height, px, py))
+				appendAutoMeshPoint(points, (float)px, (float)py,
+					interiorDistance);
+		}
+	}
+
+	if (points.size() < 3)
+	{
+		autoMeshMask.clear();
+		return false;
+	}
+
+	sort(points.begin(), points.end(), autoMeshPointSortPredicate);
+	clearGeometry();
+	for (unsigned i = 0; i < points.size(); i++)
+	{
+		float x = texture->x + points[i].x * scale;
+		float y = texture->y + points[i].y * scale;
+		addVertex(x, y);
+	}
+
+	Vector2D *subdivisionPoints = new Vector2D[points.size() + 3];
+	for (unsigned i = 0; i < points.size(); i++)
+	{
+		subdivisionPoints[i].x = points[i].x;
+		subdivisionPoints[i].y = points[i].y;
+	}
+
+	Subdivision *s = new Subdivision((int)points.size(), subdivisionPoints);
+	for (unsigned i = 0; i < points.size(); i++)
+		s->insert_site((int)i);
+	s->get_faces(&Mesh::triangulateFaceProcAutoMesh, this);
+	s->kill();
+
+	delete s;
+	delete [] subdivisionPoints;
+	autoMeshMask.clear();
+
+	sortFaces();
+	clearSelection();
+	return true;
+}
+
+bool Mesh::autoMeshMaskContains(float x, float y) const
+{
+	float tx = (x - autoMeshMaskX) / autoMeshMaskScale;
+	float ty = (y - autoMeshMaskY) / autoMeshMaskScale;
+	return autoMeshMaskInside(autoMeshMask, autoMeshMaskWidth,
+		autoMeshMaskHeight, (int)floorf(tx), (int)floorf(ty));
+}
+
+void Mesh::triangulateFaceProcAutoMesh(int p0, int p1, int p2)
+{
+	Vertex *v0 = (*vertices)[p0];
+	Vertex *v1 = (*vertices)[p1];
+	Vertex *v2 = (*vertices)[p2];
+
+	float cx = (v0->coord.x + v1->coord.x + v2->coord.x) / 3.0f;
+	float cy = (v0->coord.y + v1->coord.y + v2->coord.y) / 3.0f;
+	float m01x = (v0->coord.x + v1->coord.x) * 0.5f;
+	float m01y = (v0->coord.y + v1->coord.y) * 0.5f;
+	float m12x = (v1->coord.x + v2->coord.x) * 0.5f;
+	float m12y = (v1->coord.y + v2->coord.y) * 0.5f;
+	float m20x = (v2->coord.x + v0->coord.x) * 0.5f;
+	float m20y = (v2->coord.y + v0->coord.y) * 0.5f;
+
+	if (!autoMeshMaskContains(cx, cy) ||
+		!autoMeshMaskContains(m01x, m01y) ||
+		!autoMeshMaskContains(m12x, m12y) ||
+		!autoMeshMaskContains(m20x, m20y))
+	{
+		return;
+	}
+
+	addFace(v0, v1, v2);
 }
 
 /**

@@ -89,6 +89,7 @@ AnimataSettings::AnimataSettings()
 	gravityY = 1;
 
 	triangulateAlphaThreshold = 100;
+	autoMeshDensity = 65;
 	syphonEnabled = 0;
 }
 
@@ -1418,6 +1419,35 @@ void AnimataWindow::triangulate(void)
 {
 	beginHistoryGesture();
 	cMesh->triangulate();
+	pointedFace = NULL;
+	endHistoryGesture();
+}
+
+void AnimataWindow::autoMesh(void)
+{
+	if (!cMesh)
+		return;
+
+	Texture *texture = cMesh->getAttachedTexture();
+	if (!texture && textureManager)
+		texture = textureManager->getActiveTexture();
+	if (!texture)
+		return;
+
+	beginHistoryGesture();
+	if (!cMesh->getAttachedTexture())
+		cMesh->attachTexture(texture);
+
+	bool meshChanged = cMesh->autoMesh();
+	if (meshChanged && cSkeleton)
+	{
+		vector<Bone *> *bones = cSkeleton->getBones();
+		for (unsigned i = 0; i < bones->size(); i++)
+			(*bones)[i]->disattachVertices();
+	}
+
+	pointedVertex = NULL;
+	pointedEdge = NULL;
 	pointedFace = NULL;
 	endHistoryGesture();
 }

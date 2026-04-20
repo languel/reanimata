@@ -242,6 +242,12 @@ o->clear();}
             tooltip {(A)} xywh {110 554 90 20} type Toggle box BORDER_BOX down_box BORDER_BOX shortcut 0x61 color 30 selection_color 3 labelsize 10 labelcolor 7 when 1
           }
           Fl_Button {} {
+            label {Auto Mesh} user_data_type {void*}
+            callback {editorBox->autoMesh();
+o->clear();}
+            tooltip {(M) Create a texture-aware Delaunay mesh from the image alpha mask.} xywh {110 573 90 20} type Toggle box BORDER_BOX down_box BORDER_BOX shortcut 0x6d color 30 selection_color 3 labelsize 10 labelcolor 7 when 1
+          }
+          Fl_Button {} {
             label Texturize
             user_data ANIMATA_MODE_TEXTURIZE user_data_type long
             callback {Texture *texture = editorBox->getTextureManager()->getActiveTexture();
@@ -268,7 +274,12 @@ o->clear();}
           Fl_Value_Slider {} {
             label {max edge}
             callback {settings.triangulateAlphaThreshold = (int)(o->value());}
-            tooltip {Maximum triangle edge length. Also used as alpha cutoff when an image texture is attached.} xywh {208 556 175 17} type Horizontal box BORDER_BOX color 30 selection_color 3 labeltype NO_LABEL labelsize 10 labelcolor 7 align 5 maximum 1000 step 1 value 100 textcolor 7
+            tooltip {Manual triangulation maximum edge length. Also used as alpha cutoff when an image texture is attached.} xywh {208 556 175 17} type Horizontal box BORDER_BOX color 30 selection_color 3 labeltype NO_LABEL labelsize 10 labelcolor 7 align 5 maximum 1000 step 1 value 100 textcolor 7
+          }
+          Fl_Value_Slider {} {
+            label density
+            callback {settings.autoMeshDensity = (int)(o->value());}
+            tooltip {Auto Mesh density. Higher values create more vertices.} xywh {208 588 175 17} type Horizontal box BORDER_BOX color 30 selection_color 3 labelsize 10 labelcolor 7 align 5 minimum 1 maximum 100 step 1 value 65 textcolor 7
           }
         }
         Fl_Group {} {

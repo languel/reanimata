@@ -79,6 +79,7 @@ class Texture
 
 		int getTriangleAlpha(float x0, float y0, float x1, float y1,
 				float x2, float y2, int maxIter = 3, int iterLevel = 1);
+		int getAlpha(float x, float y);
 
 		void scaleAroundPoint(float s, float ox, float oy);
 
@@ -127,4 +128,3 @@ class Texture
 } /* namespace Animata */
 
 #endif
-

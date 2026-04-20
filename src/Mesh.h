@@ -71,11 +71,18 @@ class Mesh : public Drawable
 
 		float					textureAlpha;				///< texture alpha for drawing
 		int						*triangulatePointIndices;	///< helper array for triangulation point order
+		vector<unsigned char>	autoMeshMask;				///< temporary filled silhouette mask
+		float					autoMeshMaskX;
+		float					autoMeshMaskY;
+		float					autoMeshMaskScale;
+		int						autoMeshMaskWidth;
+		int						autoMeshMaskHeight;
 
 		int getSelectedVerticesCount(void);
 		void deleteFacesUsingEdge(MeshEdge *edge);
 		void triangulateSelected(void);
 		void triangulateAll(void);
+		bool autoMeshMaskContains(float x, float y) const;
 
 		void sortFaces(void);
 		void sortFaces(vector<Face *>::iterator begin,
@@ -141,10 +148,13 @@ class Mesh : public Drawable
 		MeshEdge *addEdge(Vertex *v0, Vertex *v1);
 		void addFace(Vertex *v0, Vertex *v1, Vertex *v2);
 		void clearFaces(void);
+		void clearGeometry(void);
 
+		bool autoMesh(void);
 		void triangulate(void);
 		void triangulateFaceProc(int p0, int p1, int p2);
 		void triangulateFaceProcSelected(int p0, int p1, int p2);
+		void triangulateFaceProcAutoMesh(int p0, int p1, int p2);
 
 		/// attach texture and calculate texture coordinates for vertices
 		void attachTexture(Texture *t);
